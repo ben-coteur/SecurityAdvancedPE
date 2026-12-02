@@ -1,0 +1,60 @@
+#!/bin/sh
+# Mini-SOAR fase 4: enige opdracht die de SSH-sleutel van soar op pfSense mag uitvoeren.
+# Locatie: /usr/local/sbin/soar-blocklist (rechten 755)
+# Aangeroepen als forced command; de gevraagde opdracht staat in SSH_ORIGINAL_COMMAND.
+#   add <ip>   IP in tabel SOAR_BLOCKLIST zetten en bestaande states van dat IP afbreken
+#   del <ip>   IP uit SOAR_BLOCKLIST halen
+#   list       inhoud van SOAR_BLOCKLIST tonen
+# Alleen adressen 10.10.20.2 t/m 10.10.20.254 (ATTACK, zonder pfSense zelf) zijn toegestaan.
+
+PFCTL=/sbin/pfctl
+TABLE=SOAR_BLOCKLIST
+
+set -f
+# shellcheck disable=SC2086
+set -- ${SSH_ORIGINAL_COMMAND:-}
+action="${1:-}"
+ip="${2:-}"
+
+if [ "$#" -gt 2 ]; then
+    echo "ERROR te veel argumenten"
+    exit 2
+fi
+
+valid_ip() {
+    case "$1" in
+        10.10.20.[0-9]|10.10.20.[0-9][0-9]|10.10.20.[0-9][0-9][0-9]) ;;
+        *) return 1 ;;
+    esac
+    last="${1##*.}"
+    case "$last" in 0[0-9]*) return 1 ;; esac
+    [ "$last" -ge 2 ] && [ "$last" -le 254 ]
+}
+
+case "$action" in
+    add)
+        valid_ip "$ip" || { echo "ERROR IP niet toegestaan"; exit 2; }
+        if ! "$PFCTL" -t "$TABLE" -T add "$ip" >/dev/null 2>&1; then
+            echo "ERROR pfctl add mislukt"
+            exit 1
+        fi
+        "$PFCTL" -k "$ip" >/dev/null 2>&1
+        logger -t soar-blocklist "add $ip"
+        echo "OK add $ip"
+        ;;
+    del)
+        valid_ip "$ip" || { echo "ERROR IP niet toegestaan"; exit 2; }
+        "$PFCTL" -t "$TABLE" -T delete "$ip" >/dev/null 2>&1
+        logger -t soar-blocklist "del $ip"
+        echo "OK del $ip"
+        ;;
+    list)
+        [ -z "$ip" ] || { echo "ERROR list neemt geen argument"; exit 2; }
+        "$PFCTL" -t "$TABLE" -T show 2>/dev/null | sed 's/^[[:space:]]*//'
+        echo "OK list"
+        ;;
+    *)
+        echo "ERROR onbekende opdracht"
+        exit 2
+        ;;
+esac

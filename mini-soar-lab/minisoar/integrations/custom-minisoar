@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Wazuh Integrator -> Mini-SOAR (fase 2).
+
+Wazuh-integratord roept dit script aan met:
+  argv[1] pad naar het alertbestand (JSON, door <alert_format>json</alert_format>)
+  argv[2] api_key  = het Wazuh-token van de Mini-SOAR
+  argv[3] hook_url = http://10.10.40.30:8000/api/v1/alerts
+
+Alleen de Python-standaardbibliotheek, geen extra pakketten nodig.
+Het token wordt nooit gelogd.
+"""
+import json
+import sys
+import urllib.error
+import urllib.request
+from datetime import datetime, timezone
+
+LOG_FILE = "/var/ossec/logs/integrations.log"
+TIMEOUT_SECONDS = 5
+
+
+def log(message: str) -> None:
+    line = f"{datetime.now(timezone.utc).isoformat(timespec='seconds')} custom-minisoar: {message}\n"
+    try:
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(line)
+    except OSError:
+        sys.stderr.write(line)
+
+
+def main(argv: list) -> int:
+    if len(argv) < 4:
+        log("ERROR verwacht: <alertbestand> <api_key> <hook_url>")
+        return 2
+
+    alert_path, token, hook_url = argv[1], argv[2].strip(), argv[3].strip()
+    if not hook_url.startswith(("http://", "https://")):
+        log("ERROR hook_url moet met http:// of https:// beginnen")
+        return 2
+    if len(token) < 32:
+        log("ERROR api_key ontbreekt of is te kort (Wazuh-token van de Mini-SOAR verwacht)")
+        return 2
+
+    try:
+        with open(alert_path, encoding="utf-8") as f:
+            alert = json.load(f)
+    except (OSError, ValueError) as exc:
+        log(f"ERROR alertbestand niet leesbaar: {exc}")
+        return 1
+
+    alert_id = alert.get("id", "?")
+    rule = alert.get("rule", {}) if isinstance(alert, dict) else {}
+    summary = f"alert={alert_id} rule={rule.get('id', '?')} level={rule.get('level', '?')}"
+
+    request = urllib.request.Request(
+        hook_url,
+        data=json.dumps(alert).encode("utf-8"),
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+            "User-Agent": "wazuh-custom-minisoar/1.0",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            body = response.read(1000).decode("utf-8", "replace")
+            log(f"{summary} -> HTTP {response.status} {body}")
+            return 0
+    except urllib.error.HTTPError as exc:
+        body = exc.read(1000).decode("utf-8", "replace")
+        log(f"ERROR {summary} -> HTTP {exc.code} {body}")
+        return 1
+    except (urllib.error.URLError, OSError) as exc:
+        reason = getattr(exc, "reason", exc)
+        log(f"ERROR {summary} -> Mini-SOAR niet bereikbaar: {reason}")
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

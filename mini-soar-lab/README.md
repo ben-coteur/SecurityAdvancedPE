@@ -1,0 +1,53 @@
+# Mini-SOAR lab
+
+Een kleine, zelfgebouwde SOAR voor een geïsoleerd VMware-lab met pfSense en Wazuh. Een gecontroleerde SSH-aanval wordt door Wazuh gedetecteerd. De Mini-SOAR ontvangt de alert, maakt er een case van, berekent een uitlegbare risicoscore en verrijkt met CTI waar dat zinvol is. Na menselijke goedkeuring blokkeert ze het aanvallende IP tijdelijk op pfSense.
+
+```
+attack ──SSH──► server ──agent──► Wazuh ──Integrator──► Mini-SOAR ──goedkeuring──► pfSense
+10.10.20.50     10.10.30.10       10.10.40.20           10.10.40.30                 SOAR_BLOCKLIST
+```
+
+Volledig schema en datastroom: [docs/architectuur.md](docs/architectuur.md).
+
+## Status (23 november 2026)
+
+| Fase | Wat | Aangetoond in het lab |
+|---|---|---|
+| Lab | pfSense, attack, server, Wazuh, Wazuh-agent | regel 5760 met bron-IP 10.10.20.50 |
+| 1 | Ontvanger: tokens, validatie, SQLite, deduplicatie, dashboard | ja |
+| 2 | Wazuh Integrator stuurt alerts automatisch door | case met herkomst Wazuh |
+| 3 | Risicoscore met uitleg, AbuseIPDB-CTI voor publieke IP's | scores 38 en 40 (middel); CTI-opvraging ok |
+| 4 | Goedgekeurde blokkering van 15 minuten via `SOAR_BLOCKLIST` | ping en SSH geblokkeerd; opheffen en automatisch vervallen werken |
+
+55 unittests slagen. De open labtests staan in [docs/tests-en-foutafhandeling.md](docs/tests-en-foutafhandeling.md).
+
+## Inhoud van deze repository
+
+| Map | Inhoud |
+|---|---|
+| [`docs/`](docs/README.md) | alle documentatie, één document per onderwerp uit de feedback |
+| [`docs/installatiehandleiding/`](docs/installatiehandleiding/) | installatiehandleiding v1.4 (Word en Markdown) |
+| [`minisoar/app/`](minisoar/app/) | Mini-SOAR (Python 3.12, FastAPI, SQLite) en dashboard |
+| [`minisoar/deploy/`](minisoar/deploy/) | installatie-, update-, respons- en AppSec-scripts, systemd-unit, risicoconfiguratie, pfSense-script |
+| [`minisoar/integrations/`](minisoar/integrations/) | Wazuh Integrator-script `custom-minisoar` |
+| [`minisoar/tests/`](minisoar/tests/) | unittests |
+| [`minisoar/fixtures/`](minisoar/fixtures/) | gemarkeerde testalerts (`"minisoar_fixture": true`) |
+
+## Snel starten
+
+1. Bouw het lab op volgens de [installatiehandleiding](docs/installatiehandleiding/), deel 1–9.
+2. Mini-SOAR op soar: deel 11 (`deploy/install-demo.sh`).
+3. Wazuh koppelen: deel 12 en 13 (`integrations/custom-minisoar`).
+4. Risico en CTI: deel 13 (`deploy/update.sh`).
+5. Respons: deel 14 (`deploy/pfsense/soar-blocklist`, `deploy/setup-response.sh`).
+6. Controleren: `deploy/appsec-check.sh` en de labtests.
+
+Meer over elk script: [docs/automatisatie-en-scripts.md](docs/automatisatie-en-scripts.md).
+
+## Geheimen
+
+Deze repository bevat **geen** tokens, sleutels, wachtwoorden of databases. Die worden op de VM's zelf aangemaakt; zie [docs/appsec.md](docs/appsec.md#secretbeheer). Zet `/etc/minisoar/minisoar.env`, `ossec.conf`, sleutelbestanden en `*.db` nooit in Git. `.gitignore` helpt daarbij, maar controleer altijd met `git status` voor je commit.
+
+## Feedback
+
+De opvolging van de feedback op het projectvoorstel staat in [docs/feedback-opvolging.md](docs/feedback-opvolging.md). Hoe AI gebruikt werd, staat in [docs/ai-log.md](docs/ai-log.md).

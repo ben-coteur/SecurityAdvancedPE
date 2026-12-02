@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mini-SOAR dashboard</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/dashboard.css">
+  <script src="/static/dashboard.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div>
+        <h1>Mini-SOAR</h1>
+        <p class="sub">Alerts, cases, risico en respons • fase 4</p>
+      </div>
+    </div>
+    <div class="topbar-right" id="session-controls" hidden>
+      <span class="health" id="health" role="status">Verbinden…</span>
+      <div class="segmented" role="group" aria-label="Filter op herkomst">
+        <button type="button" data-origin="" aria-pressed="true">Alles</button>
+        <button type="button" data-origin="wazuh" aria-pressed="false">Wazuh</button>
+        <button type="button" data-origin="fixture" aria-pressed="false">Testfixtures</button>
+      </div>
+      <label class="toggle"><input type="checkbox" id="autorefresh" checked> Auto-verversen</label>
+      <button type="button" class="ghost" id="refresh">Verversen</button>
+      <button type="button" class="ghost" id="logout">Afmelden</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="login card" id="login" hidden>
+      <h2>Aanmelden</h2>
+      <p>Plak het admin-token uit <code>/etc/minisoar/minisoar.env</code>
+         (regel <code>MINISOAR_ADMIN_TOKEN</code>). Het token blijft alleen in dit tabblad bewaard.</p>
+      <form id="login-form">
+        <label for="token">Admin-token</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required minlength="32">
+        <button type="submit">Verbinden</button>
+        <p class="error" id="login-error" role="alert"></p>
+      </form>
+    </section>
+
+    <div id="app" hidden>
+      <section class="tiles" aria-label="Kerncijfers">
+        <div class="tile"><span class="tile-label">Open cases</span><span class="tile-value" id="kpi-cases">–</span><span class="tile-note" id="kpi-cases-note"></span></div>
+        <div class="tile"><span class="tile-label">Alerts</span><span class="tile-value" id="kpi-alerts">–</span><span class="tile-note" id="kpi-alerts-note"></span></div>
+        <div class="tile"><span class="tile-label">Unieke bron-IP's</span><span class="tile-value" id="kpi-ips">–</span><span class="tile-note" id="kpi-ips-note"></span></div>
+        <div class="tile"><span class="tile-label">Hoog risico</span><span class="tile-value" id="kpi-risk">–</span><span class="tile-note" id="kpi-risk-note"></span></div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Alerts in de tijd</h2>
+          <span class="muted" id="chart-note"></span>
+        </div>
+        <div class="chart" id="chart"></div>
+        <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+      </section>
+
+      <div class="split">
+        <section class="card">
+          <div class="card-head">
+            <h2>Cases</h2>
+            <span class="muted" id="cases-note"></span>
+          </div>
+          <div class="table-wrap">
+            <table class="data" id="cases-table">
+              <thead>
+                <tr>
+                  <th>Case</th><th>Regel</th><th>Agent</th><th>Bron-IP</th>
+                  <th class="num">Alerts</th><th>Risico</th><th>Laatst</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+            <p class="empty" id="cases-empty" hidden>Nog geen cases. Stuur een alert of laad de testfixtures.</p>
+          </div>
+        </section>
+
+        <aside class="card detail" id="detail" aria-live="polite">
+          <div class="card-head"><h2 id="detail-title">Casedetail</h2></div>
+          <p class="muted" id="detail-empty">Klik op een case om de alerts te zien.</p>
+          <div id="detail-body" hidden></div>
+        </aside>
+      </div>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Responsacties</h2>
+          <span class="muted" id="response-status"></span>
+        </div>
+        <p class="error" id="response-error" role="alert"></p>
+        <div class="table-wrap">
+          <table class="data" id="actions-table">
+            <thead>
+              <tr>
+                <th>Actie</th><th>IP-adres</th><th>Case</th><th>Status</th><th>Voorgesteld door</th>
+                <th>Tijd</th><th>Handeling</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+          <p class="empty" id="actions-empty" hidden>Nog geen responsacties. Cases met hoog risico krijgen automatisch een voorstel; bij middel kun je er zelf een maken in het casedetail.</p>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-head">
+          <h2>Recente alerts</h2>
+          <span class="muted" id="alerts-note"></span>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="alerts-table">
+            <thead>
+              <tr>
+                <th>Tijd</th><th>Herkomst</th><th>Case</th><th>Regel</th><th class="num">Niv.</th>
+                <th>Agent</th><th>Bron-IP</th><th>Gebruiker</th><th>Log</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <p class="footnote" id="updated"></p>
+    </div>
+  </main>
+</body>
+</html>

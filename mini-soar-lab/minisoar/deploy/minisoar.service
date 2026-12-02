@@ -1,0 +1,32 @@
+[Unit]
+Description=Mini-SOAR ontvanger (FastAPI)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=minisoar
+Group=minisoar
+EnvironmentFile=/etc/minisoar/minisoar.env
+WorkingDirectory=/opt/minisoar/app
+ExecStart=/opt/minisoar/venv/bin/uvicorn main:app --app-dir /opt/minisoar/app --host 0.0.0.0 --port 8000 --workers 1
+Restart=on-failure
+RestartSec=5
+
+# Database in /var/lib/minisoar (door systemd aangemaakt, eigenaar minisoar)
+StateDirectory=minisoar
+StateDirectoryMode=0750
+
+# Hardening: code en systeem alleen-lezen voor de dienst
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target
