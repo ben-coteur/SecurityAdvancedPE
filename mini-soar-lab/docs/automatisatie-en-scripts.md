@@ -12,6 +12,8 @@ Alle scripts staan in `minisoar/`. Ze zijn idempotent: opnieuw uitvoeren is veil
 | `integrations/custom-minisoar` | wazuh, `/var/ossec/integrations/` (`root:wazuh` 750) | eenmalig voor fase 2 | wordt door de Wazuh Integrator aangeroepen; stuurt de alert-JSON met het Wazuh-token naar de Mini-SOAR; logt het resultaat zonder token |
 | `deploy/minisoar.service` | soar, `/etc/systemd/system/` | via de scripts | systemd-unit met hardening, `StateDirectory=minisoar` |
 | `deploy/risk.json` | soar, `/etc/minisoar/risk.json` | via de scripts | gewichten en drempels van het risicomodel |
+| `config/minisoar.env.example` | referentie | bij handmatige installatie of controle | alle variabelen van `/etc/minisoar/minisoar.env`, zonder geheimen |
+| `config/ossec.conf.example` | referentie | bij deel 12–13 | de twee integratieblokken voor `ossec.conf`, zonder token |
 
 ## Volgorde voor een volledige opbouw
 
