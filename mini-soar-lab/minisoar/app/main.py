@@ -144,7 +144,12 @@ async def _response_worker(app: FastAPI) -> None:
             log.exception("Respons-controle mislukt")
 
 
-app = FastAPI(title="Mini-SOAR", version="0.3.0", lifespan=lifespan)
+# /docs, /redoc en /openapi.json tonen de structuur van de API zonder token.
+# Standaard uit; alleen voor ontwikkeling aan te zetten met MINISOAR_API_DOCS=1.
+API_DOCS = os.environ.get("MINISOAR_API_DOCS", "").strip() == "1"
+app = FastAPI(title="Mini-SOAR", version="0.4.0", lifespan=lifespan,
+              docs_url="/docs" if API_DOCS else None, redoc_url=None,
+              openapi_url="/openapi.json" if API_DOCS else None)
 bearer = HTTPBearer(auto_error=False)
 
 

@@ -7,7 +7,9 @@ Alle scripts staan in `minisoar/`. Ze zijn idempotent: opnieuw uitvoeren is veil
 | `deploy/install-demo.sh` | soar, met sudo | eerste installatie | installeert de pakketten (`python3-venv`, `sqlite3`, `jq`, `curl`); maakt de systeemgebruiker `minisoar`; zet de code in `/opt/minisoar/app` (eigendom van root); maakt een venv met FastAPI en Uvicorn en schrijft `requirements.lock`; maakt drie tokens in `/etc/minisoar/minisoar.env` (640); zet `risk.json`; installeert en start de systemd-dienst; laadt vier testfixtures; toont de dashboard-URL en het admin-token |
 | `deploy/update.sh` | soar, met sudo | bij elke nieuwe versie | maakt eerst een back-up van de database (`sqlite3 .backup`); vervangt de code; installeert de pakketten; zet `risk.json` als die ontbreekt; vraagt eenmalig en onzichtbaar de AbuseIPDB-sleutel; herstart de dienst en controleert `/health`. Laadt **geen** testfixtures. |
 | `deploy/setup-response.sh` | soar, met sudo | eenmalig voor fase 4 | maakt een ed25519-sleutel voor `minisoar`; haalt de hostsleutel van pfSense op; toont de beperkte regel voor *Authorized SSH Keys*; test `list`, de weigering van `id` en de weigering van een management-adres; schakelt de koppeling zelf uit als een controle faalt; herstart de dienst |
-| `deploy/appsec-check.sh` | soar, met sudo | om de AppSec aan te tonen | 21 controles op authenticatie, autorisatie, inputvalidatie, scheiding van testdata en headers; PASS/FAIL per controle; slaat niets op |
+| `deploy/setup-https.sh` | soar, met sudo | eenmalig voor deel 15; `--finish` daarna; `--renew` bij verval | fase A: installeert NGINX, maakt een lab-CA met name constraints en een servercertificaat, configureert NGINX op 443 met rate limiting, opent 443 in ufw. Fase B (`--finish`): alleen als er al een alert van wazuh via HTTPS binnenkwam; zet Uvicorn op 127.0.0.1 en sluit 8000. Details: [https.md](https.md) |
+| `deploy/nginx/minisoar.conf` | soar, via `setup-https.sh` | – | NGINX-configuratie: TLS 1.2/1.3, HSTS, `client_max_body_size 64k`, rate limiting per bron-IP, proxy naar 127.0.0.1:8000 |
+| `deploy/appsec-check.sh` | soar, met sudo | om de AppSec aan te tonen | 23 controles op authenticatie, autorisatie, inputvalidatie, scheiding van testdata, headers en de uitgeschakelde API-documentatie; na deel 15 nog 7 op TLS, HSTS, de body-limiet in NGINX, poort 8000 en rate limiting (30 in totaal); PASS/FAIL per controle; slaat niets op |
 | `deploy/pfsense/soar-blocklist` | pfSense, `/usr/local/sbin/` (755) | eenmalig voor fase 4 | forced command voor de SSH-sleutel van soar: alleen `add`/`del`/`list` voor `10.10.20.2`–`.254`; breekt states af; logt naar syslog |
 | `integrations/custom-minisoar` | wazuh, `/var/ossec/integrations/` (`root:wazuh` 750) | eenmalig voor fase 2 | wordt door de Wazuh Integrator aangeroepen; stuurt de alert-JSON met het Wazuh-token naar de Mini-SOAR; logt het resultaat zonder token |
 | `deploy/minisoar.service` | soar, `/etc/systemd/system/` | via de scripts | systemd-unit met hardening, `StateDirectory=minisoar` |
@@ -34,6 +36,8 @@ Alle scripts staan in `minisoar/`. Ze zijn idempotent: opnieuw uitvoeren is veil
 | `MINISOAR_MAX_BODY_BYTES` | `65536` | maximale grootte van een alert |
 | `MINISOAR_ABUSEIPDB_KEY` | leeg | AbuseIPDB-sleutel; leeg = CTI uit |
 | `MINISOAR_RISK_CONFIG` | `/etc/minisoar/risk.json` | gewichten van het risicomodel |
+| `MINISOAR_BIND` | `0.0.0.0` | adres waarop Uvicorn luistert; `setup-https.sh --finish` zet `127.0.0.1` |
+| `MINISOAR_API_DOCS` | leeg (uit) | `1` zet `/docs` en `/openapi.json` aan, alleen voor ontwikkeling |
 | `MINISOAR_BLOCK_MINUTES` | `15` | duur van een blokkering (1–1440) |
 | `MINISOAR_BLOCKABLE_NETWORKS` | `10.10.20.0/24` | netwerken die geblokkeerd mogen worden |
 | `MINISOAR_PFSENSE_HOST`, `MINISOAR_PFSENSE_USER` | `10.10.40.1`, `admin` | doel van de SSH-koppeling |

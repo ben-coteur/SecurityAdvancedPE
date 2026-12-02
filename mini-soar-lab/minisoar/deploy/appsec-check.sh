@@ -2,6 +2,7 @@
 # Mini-SOAR: AppSec-controles op de draaiende dienst (authenticatie, autorisatie,
 # inputvalidatie, scheiding van testdata en beveiligingsheaders).
 # Gebruik op soar:  sudo bash deploy/appsec-check.sh
+# Met HTTPS (deel 15) komen er controles op TLS, HSTS, poort 8000 en rate limiting bij.
 # Alle verzoeken worden geweigerd of zijn alleen-lezen: het script slaat niets op.
 set -uo pipefail
 
@@ -68,6 +69,33 @@ csp="$(printf '%s' "$H" | grep -ci "^content-security-policy: default-src 'none'
 check "Content-Security-Policy aanwezig en strikt"  1 "$csp"
 check "X-Content-Type-Options: nosniff"             1 "$(printf '%s' "$H" | grep -ci '^x-content-type-options: nosniff')"
 check "Dashboard bevat zelf geen gegevens (geen token nodig)" 200 "$(code "$U/")"
+check "API-documentatie /docs uitgeschakeld"         404 "$(code "$U/docs")"
+check "API-schema /openapi.json uitgeschakeld"       404 "$(code "$U/openapi.json")"
+
+# Alleen als HTTPS via NGINX ingesteld is (deel 15, deploy/setup-https.sh).
+SOAR_IP="${MINISOAR_IP:-10.10.40.30}"
+CA=/etc/minisoar/tls/ca.crt
+HU="https://$SOAR_IP"
+if [ -f /etc/nginx/sites-enabled/minisoar ] && [ -f "$CA" ]; then
+  echo "== Transport (HTTPS via NGINX)"
+  check "HTTPS met de lab-CA: certificaat geldig"      200 "$(code --cacert "$CA" "$HU/health")"
+  curl -s -o /dev/null "$HU/health"; rc=$?
+  check "HTTPS zonder de lab-CA: geweigerd (curl 60)"  60 "$rc"
+  check "HSTS-header aanwezig"                         1 "$(curl -s -D - -o /dev/null --cacert "$CA" "$HU/" | grep -ci '^strict-transport-security:')"
+  check "API via HTTPS zonder token"                   401 "$(code --cacert "$CA" "$HU/api/v1/cases")"
+  check "Body groter dan 64 KiB via NGINX"             413 "$(head -c 70000 /dev/zero | tr '\0' 'a' | code --cacert "$CA" -X POST -H 'Content-Type: application/json' --data-binary @- "$HU/api/v1/alerts")"
+  if grep -q '^MINISOAR_BIND=127.0.0.1' "$ENV_FILE"; then
+    check "Poort 8000 niet bereikbaar op $SOAR_IP"     000 "$(code --connect-timeout 3 "http://$SOAR_IP:8000/health")"
+  else
+    echo "INFO  Poort 8000 is nog open: voer 'setup-https.sh --finish' uit zodra Wazuh via HTTPS stuurt"
+  fi
+  # Als laatste: 150 snelle verzoeken over één verbinding. De limiet geldt per bron-IP,
+  # dus dit raakt alleen soar zelf, niet Wazuh of de beheerder.
+  args=(); for _ in $(seq 150); do args+=(-o /dev/null "$HU/api/v1/cases"); done
+  n429="$(curl -s --cacert "$CA" -w '%{http_code}\n' "${args[@]}" | grep -c '^429$' || true)"
+  check "Rate limiting: 150 snelle verzoeken geven 429" 1 "$([ "${n429:-0}" -gt 0 ] && echo 1 || echo 0)"
+  echo "      ($n429 van de 150 verzoeken kregen 429)"
+fi
 
 echo
 echo "Resultaat: $PASS geslaagd, $FAIL mislukt ($(date -Is))"

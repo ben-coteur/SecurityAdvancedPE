@@ -6,9 +6,12 @@ Wants=network-online.target
 [Service]
 User=minisoar
 Group=minisoar
+# Standaard op alle interfaces (fase 1-4). Na `setup-https.sh --finish` staat in
+# minisoar.env MINISOAR_BIND=127.0.0.1: dan is de dienst alleen via NGINX (HTTPS) bereikbaar.
+Environment=MINISOAR_BIND=0.0.0.0
 EnvironmentFile=/etc/minisoar/minisoar.env
 WorkingDirectory=/opt/minisoar/app
-ExecStart=/opt/minisoar/venv/bin/uvicorn main:app --app-dir /opt/minisoar/app --host 0.0.0.0 --port 8000 --workers 1
+ExecStart=/opt/minisoar/venv/bin/uvicorn main:app --app-dir /opt/minisoar/app --host ${MINISOAR_BIND} --port 8000 --workers 1 --proxy-headers --forwarded-allow-ips 127.0.0.1
 Restart=on-failure
 RestartSec=5
 

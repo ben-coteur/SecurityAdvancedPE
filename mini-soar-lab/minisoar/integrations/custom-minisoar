@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
-"""Wazuh Integrator -> Mini-SOAR (fase 2).
+"""Wazuh Integrator -> Mini-SOAR (fase 2, HTTPS sinds versie 0.4).
 
 Wazuh-integratord roept dit script aan met:
   argv[1] pad naar het alertbestand (JSON, door <alert_format>json</alert_format>)
   argv[2] api_key  = het Wazuh-token van de Mini-SOAR
-  argv[3] hook_url = http://10.10.40.30:8000/api/v1/alerts
+  argv[3] hook_url = https://10.10.40.30/api/v1/alerts
+                     (vroeger http://10.10.40.30:8000/api/v1/alerts)
 
+Bij https:// wordt het certificaat altijd gecontroleerd, ook de hostnaam of het IP.
+Bestaat CA_FILE, dan wordt ALLEEN die lab-CA vertrouwd, niet de publieke CA's.
 Alleen de Python-standaardbibliotheek, geen extra pakketten nodig.
 Het token wordt nooit gelogd.
 """
 import json
+import os
+import ssl
 import sys
 import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
 LOG_FILE = "/var/ossec/logs/integrations.log"
+CA_FILE = "/var/ossec/etc/minisoar-ca.pem"
 TIMEOUT_SECONDS = 5
 
 
@@ -64,11 +70,16 @@ def main(argv: list) -> int:
         headers={
             "Content-Type": "application/json",
             "Authorization": f"Bearer {token}",
-            "User-Agent": "wazuh-custom-minisoar/1.0",
+            "User-Agent": "wazuh-custom-minisoar/1.1",
         },
     )
+    context = None
+    if hook_url.startswith("https://"):
+        # Strikte controle: certificaat en hostnaam/IP; met de lab-CA als enige vertrouwde CA.
+        context = ssl.create_default_context(cafile=CA_FILE if os.path.isfile(CA_FILE) else None)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS, context=context) as response:  # nosec B310
             body = response.read(1000).decode("utf-8", "replace")
             log(f"{summary} -> HTTP {response.status} {body}")
             return 0
@@ -78,7 +89,11 @@ def main(argv: list) -> int:
         return 1
     except (urllib.error.URLError, OSError) as exc:
         reason = getattr(exc, "reason", exc)
-        log(f"ERROR {summary} -> Mini-SOAR niet bereikbaar: {reason}")
+        if isinstance(reason, ssl.SSLError):
+            # Bewust geen terugval naar HTTP of naar een verbinding zonder controle.
+            log(f"ERROR {summary} -> TLS-fout, niets verstuurd: {reason}")
+        else:
+            log(f"ERROR {summary} -> Mini-SOAR niet bereikbaar: {reason}")
         return 1
 
 

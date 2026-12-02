@@ -19,7 +19,7 @@ Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD 
 | 3 | Risicoscore met uitleg, AbuseIPDB-CTI voor publieke IP's | scores 38 en 40 (middel); CTI-opvraging ok |
 | 4 | Goedgekeurde blokkering van 15 minuten via `SOAR_BLOCKLIST` | ping en SSH geblokkeerd; opheffen en automatisch vervallen werken |
 
-56 unittests en 21 AppSec-controles op de draaiende dienst slagen. Op 2 december zijn ook de brute force op root (hoog 68, automatisch voorstel), de dubbele alert en het herladen van pfSense in het lab aangetoond. Alle tests met verwacht en effectief resultaat: **[TESTING.md](TESTING.md)**.
+63 unittests en 21 AppSec-controles op de draaiende dienst slagen. Op 2 december zijn ook de brute force op root (hoog 68, automatisch voorstel), de dubbele alert en het herladen van pfSense in het lab aangetoond. Alle tests met verwacht en effectief resultaat: **[TESTING.md](TESTING.md)**.
 
 ## Security
 

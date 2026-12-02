@@ -28,7 +28,7 @@ Een tweede beoordeling, van de handleiding v1.4 tegenover de beoordelingscheckli
 |---|---|---|
 | STRIDE-threat model | **Klaar** | [threat-model.md](threat-model.md) |
 | Data Flow Diagram met trust boundaries | **Klaar** | [threat-model.md](threat-model.md#4-datastroomdiagram-met-trust-boundaries) |
-| HTTPS | Gepland: NGINX met een eigen CA | [threat-model.md](threat-model.md#6-samenvatting-van-de-restrisicos) |
+| HTTPS | **Gebouwd** (versie 0.4, deel 15); labtest gepland | [https.md](https.md) |
 | AppSec-scans (Bandit, pip-audit, Gitleaks) | **Klaar**: alle vier de jobs groen op 02/12 | [automatisatie-en-scripts.md](automatisatie-en-scripts.md#continue-integratie-github-actions) |
 | Securitytests en negatieve tests | **Klaar**: L13 21/21; L10, L12, L14–L16 geslaagd op 02/12 | [TESTING.md](../TESTING.md) |
 | Automatisch responsvoorstel bij hoog risico valideren | **Klaar** (S2, 02/12) | [scenarios.md](scenarios.md) |
@@ -56,7 +56,7 @@ Een tweede beoordeling, van de handleiding v1.4 tegenover de beoordelingscheckli
 ## Volgende stappen
 
 1. De MITRE-id van 5763 (case #11) en de tijd tussen goedkeuring en blokkering uit de audittrail noteren.
-2. HTTPS via NGINX, `/docs` uitschakelen, rate limiting.
+2. HTTPS via NGINX, `/docs` uitschakelen, rate limiting: gebouwd, uit te voeren in het lab volgens [https.md](https.md) (L17–L19).
 3. Optioneel: `requirements.lock` van soar toevoegen, zodat pip-audit de exacte versies controleert.
 4. Tokens per analist; ufw op wazuh en soar.
 5. Handleiding v1.5, eindrapport, presentatie en demo.

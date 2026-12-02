@@ -47,7 +47,7 @@ Dit document beschrijft hoe AI gebruikt werd in het project: welke tools, waarvo
 
 | Validatiemethode | Wat ermee aangetoond werd |
 |---|---|
-| unittests (56) | logica van validatie, deduplicatie, risicomodel, CTI, respons, pfSense-script |
+| unittests (63) | logica van validatie, deduplicatie, risicomodel, CTI, respons, pfSense-script |
 | `appsec-check.sh` op de draaiende dienst | authenticatie, rollen, inputvalidatie, headers: 21/21 (02/12) |
 | labtests L1–L16 en scenario's S1–S7 | de echte keten, met datum en waarneming |
 | narekenen | elke risicoscore uit het lab is met de hand nagerekend tegen de formule |
