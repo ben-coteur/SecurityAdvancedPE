@@ -1,17 +1,18 @@
-"""Mini-SOAR (fase 1-4): FastAPI + tokens + SQLite + risicoscore + CTI + goedgekeurde respons.
+"""Mini-SOAR (fase 1-4, HTTPS, persoonlijke accounts): FastAPI + SQLite + risicoscore + CTI + respons.
 
-Endpoints
-  GET  /                        dashboard (pagina zonder gegevens; data via admin-token)
+Endpoints (recht tussen haakjes; zie accounts.py voor de rollen lezer, analist, admin)
+  GET  /                        dashboard (pagina zonder gegevens; data via een persoonlijk token)
   GET  /health                  zonder token
-  GET  /api/v1/alerts           admin-token
   POST /api/v1/alerts           Wazuh-token of fixture-token
-  GET  /api/v1/cases            admin-token
-  GET  /api/v1/cases/{case_id}  admin-token
-  GET  /api/v1/cti/{ip}         admin-token (AbuseIPDB, alleen publieke IP's)
-  GET  /api/v1/response         admin-token (status van de responskoppeling)
-  GET  /api/v1/actions          admin-token (responsacties met audittrail)
-  POST /api/v1/cases/{id}/propose          admin-token (blokkering voorstellen)
-  POST /api/v1/actions/{id}/approve|reject|release  admin-token
+  GET  /api/v1/whoami           (lezen) naam en rol van het eigen account
+  GET  /api/v1/alerts           (lezen)
+  GET  /api/v1/cases            (lezen)
+  GET  /api/v1/cases/{case_id}  (lezen)
+  GET  /api/v1/response         (lezen) status van de responskoppeling
+  GET  /api/v1/actions          (lezen) responsacties met audittrail
+  GET  /api/v1/cti/{ip}         (cti) AbuseIPDB, alleen publieke IP's
+  POST /api/v1/cases/{id}/propose                   (respons)
+  POST /api/v1/actions/{id}/approve|reject|release  (respons; vier-ogenprincipe bij approve)
 
 De origin ('wazuh' of 'fixture') volgt uit het token dat gebruikt is,
 niet uit de inhoud van de alert. Zo blijven echte alerts en testfixtures
@@ -34,6 +35,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import ValidationError
 
+import accounts
 import cti
 import response
 import risk
@@ -56,6 +58,7 @@ class Settings:
     abuseipdb_key: str
     risk_config_path: str
     response: response.ResponseConfig
+    accounts_path: str = "/etc/minisoar/accounts.json"
 
 
 def _secret(name: str) -> str:
@@ -92,6 +95,7 @@ def load_settings() -> Settings:
         abuseipdb_key=os.environ.get("MINISOAR_ABUSEIPDB_KEY", "").strip(),
         risk_config_path=os.environ.get("MINISOAR_RISK_CONFIG", "/etc/minisoar/risk.json"),
         response=load_response_config(),
+        accounts_path=os.environ.get("MINISOAR_ACCOUNTS", "/etc/minisoar/accounts.json"),
     )
     if len({s.wazuh_token, s.fixture_token, s.admin_token}) != 3:
         raise RuntimeError("De drie tokens moeten verschillend zijn")
@@ -101,6 +105,10 @@ def load_settings() -> Settings:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     s = app.state.settings = load_settings()
+    app.state.accounts = accounts.load_accounts(s.accounts_path)
+    technical = {accounts.token_hash(t) for t in (s.wazuh_token, s.fixture_token, s.admin_token)}
+    if technical & {digest for _, digest in app.state.accounts}:
+        raise RuntimeError("Een persoonlijk token mag niet gelijk zijn aan het Wazuh-, fixture- of admin-token")
     store.init_db(s.db_path)
     app.state.risk_cfg = risk.load_config(s.risk_config_path)
     conn = store.connect(s.db_path)
@@ -113,10 +121,12 @@ async def lifespan(app: FastAPI):
             response.maybe_auto_propose(conn, cid, rc)
     finally:
         conn.close()
-    log.info("Mini-SOAR gestart, db=%s, dedup-venster=%ss, CTI=%s, respons=%s, %d open cases gescoord",
+    log.info("Mini-SOAR gestart, db=%s, dedup-venster=%ss, CTI=%s, respons=%s, %d open cases gescoord, "
+             "%d persoonlijke account(s)",
              s.db_path, s.dedup_window_seconds,
              "AbuseIPDB" if s.abuseipdb_key else "niet geconfigureerd",
-             f"pfSense {rc.pfsense_host}, {rc.duration_minutes} min" if rc.enabled else "niet geconfigureerd", n)
+             f"pfSense {rc.pfsense_host}, {rc.duration_minutes} min" if rc.enabled else "niet geconfigureerd", n,
+             len(app.state.accounts))
     worker = asyncio.create_task(_response_worker(app))
     yield
     worker.cancel()
@@ -147,7 +157,7 @@ async def _response_worker(app: FastAPI) -> None:
 # /docs, /redoc en /openapi.json tonen de structuur van de API zonder token.
 # Standaard uit; alleen voor ontwikkeling aan te zetten met MINISOAR_API_DOCS=1.
 API_DOCS = os.environ.get("MINISOAR_API_DOCS", "").strip() == "1"
-app = FastAPI(title="Mini-SOAR", version="0.4.0", lifespan=lifespan,
+app = FastAPI(title="Mini-SOAR", version="0.5.0", lifespan=lifespan,
               docs_url="/docs" if API_DOCS else None, redoc_url=None,
               openapi_url="/openapi.json" if API_DOCS else None)
 bearer = HTTPBearer(auto_error=False)
@@ -173,11 +183,24 @@ def ingest_origin(request: Request,
     raise _unauthorized()
 
 
-def require_admin(request: Request,
-                  cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> None:
+def current_account(request: Request,
+                    cred: HTTPAuthorizationCredentials | None = Depends(bearer)) -> accounts.Account:
+    """Persoonlijk account bij het token. Het Wazuh- en fixture-token geven hier nooit toegang."""
     s: Settings = request.app.state.settings
-    if not (cred and cred.scheme.lower() == "bearer" and _match(cred.credentials, s.admin_token)):
-        raise _unauthorized()
+    if cred and cred.scheme.lower() == "bearer":
+        client = request.client.host if request.client else None
+        account = accounts.authenticate(cred.credentials, request.app.state.accounts, s.admin_token, client)
+        if account:
+            return account
+    raise _unauthorized()
+
+
+def require(permission: str):
+    def dependency(account: accounts.Account = Depends(current_account)) -> accounts.Account:
+        if not account.can(permission):
+            raise HTTPException(403, f"Rol {account.role} heeft geen recht '{permission}'")
+        return account
+    return dependency
 
 
 async def _read_limited(request: Request, limit: int) -> bytes:
@@ -194,7 +217,7 @@ async def _read_limited(request: Request, limit: int) -> bytes:
 
 # --- Dashboard --------------------------------------------------------------
 # De pagina zelf bevat geen gegevens en is daarom zonder token bereikbaar.
-# Alle gegevens komen uit de API en vereisen het admin-token.
+# Alle gegevens komen uit de API en vereisen een persoonlijk token (of noodtoegang op soar zelf).
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 STATIC_FILES = {
     "dashboard.js": "text/javascript; charset=utf-8",
@@ -307,7 +330,7 @@ def _enrich_and_rescore(db_path: str, key: str, cfg: dict, ip: str, case_id: int
         conn.close()
 
 
-@app.get("/api/v1/cti/{ip}", dependencies=[Depends(require_admin)])
+@app.get("/api/v1/cti/{ip}", dependencies=[Depends(require("cti"))])
 def cti_lookup(request: Request, ip: str, refresh: bool = False):
     """Handmatige controle van de AbuseIPDB-koppeling. Privé-adressen worden
     nooit naar buiten gestuurd."""
@@ -323,7 +346,7 @@ def cti_lookup(request: Request, ip: str, refresh: bool = False):
         conn.close()
 
 
-@app.get("/api/v1/cases", dependencies=[Depends(require_admin)])
+@app.get("/api/v1/cases", dependencies=[Depends(require("lezen"))])
 def cases(request: Request,
           origin: str | None = Query(default=None, pattern="^(wazuh|fixture)$"),
           limit: int = Query(default=50, ge=1, le=500)):
@@ -334,7 +357,7 @@ def cases(request: Request,
         conn.close()
 
 
-@app.get("/api/v1/alerts", dependencies=[Depends(require_admin)])
+@app.get("/api/v1/alerts", dependencies=[Depends(require("lezen"))])
 def alerts(request: Request,
            origin: str | None = Query(default=None, pattern="^(wazuh|fixture)$"),
            limit: int = Query(default=200, ge=1, le=1000)):
@@ -345,7 +368,7 @@ def alerts(request: Request,
         conn.close()
 
 
-@app.get("/api/v1/cases/{case_id}", dependencies=[Depends(require_admin)])
+@app.get("/api/v1/cases/{case_id}", dependencies=[Depends(require("lezen"))])
 def case_detail(request: Request, case_id: int):
     conn = store.connect(request.app.state.settings.db_path)
     try:
@@ -369,7 +392,7 @@ def _response_call(request: Request, fn):
         conn.close()
 
 
-@app.get("/api/v1/response", dependencies=[Depends(require_admin)])
+@app.get("/api/v1/response", dependencies=[Depends(require("lezen"))])
 def response_status(request: Request):
     rc: response.ResponseConfig = request.app.state.settings.response
     return {"enabled": rc.enabled, "pfsense_host": rc.pfsense_host, "duration_minutes": rc.duration_minutes,
@@ -377,26 +400,33 @@ def response_status(request: Request):
             "manual_propose_levels": list(rc.manual_propose_levels)}
 
 
-@app.get("/api/v1/actions", dependencies=[Depends(require_admin)])
+@app.get("/api/v1/actions", dependencies=[Depends(require("lezen"))])
 def actions(request: Request, limit: int = Query(default=100, ge=1, le=500)):
     return _response_call(request, lambda conn, rc, b: response.list_actions(conn, limit))
 
 
-@app.post("/api/v1/cases/{case_id}/propose", dependencies=[Depends(require_admin)])
-def propose_block(request: Request, case_id: int):
-    return _response_call(request, lambda conn, rc, b: response.propose(conn, case_id, rc, by="analist"))
+@app.get("/api/v1/whoami")
+def whoami(account: accounts.Account = Depends(require("lezen"))):
+    return {"naam": account.name, "rol": account.role,
+            "rechten": sorted(accounts.ROLES.get(account.role, frozenset()))}
 
 
-@app.post("/api/v1/actions/{action_id}/approve", dependencies=[Depends(require_admin)])
-def approve_action(request: Request, action_id: int):
-    return _response_call(request, lambda conn, rc, b: response.approve(conn, action_id, b, rc))
+@app.post("/api/v1/cases/{case_id}/propose")
+def propose_block(request: Request, case_id: int, account: accounts.Account = Depends(require("respons"))):
+    return _response_call(request, lambda conn, rc, b: response.propose(conn, case_id, rc, by=account.name))
 
 
-@app.post("/api/v1/actions/{action_id}/reject", dependencies=[Depends(require_admin)])
-def reject_action(request: Request, action_id: int):
-    return _response_call(request, lambda conn, rc, b: response.reject(conn, action_id))
+@app.post("/api/v1/actions/{action_id}/approve")
+def approve_action(request: Request, action_id: int, account: accounts.Account = Depends(require("respons"))):
+    return _response_call(request, lambda conn, rc, b: response.approve(conn, action_id, b, rc,
+                                                                        by=account.name, role=account.role))
 
 
-@app.post("/api/v1/actions/{action_id}/release", dependencies=[Depends(require_admin)])
-def release_action(request: Request, action_id: int):
-    return _response_call(request, lambda conn, rc, b: response.release(conn, action_id, b, rc))
+@app.post("/api/v1/actions/{action_id}/reject")
+def reject_action(request: Request, action_id: int, account: accounts.Account = Depends(require("respons"))):
+    return _response_call(request, lambda conn, rc, b: response.reject(conn, action_id, by=account.name))
+
+
+@app.post("/api/v1/actions/{action_id}/release")
+def release_action(request: Request, action_id: int, account: accounts.Account = Depends(require("respons"))):
+    return _response_call(request, lambda conn, rc, b: response.release(conn, action_id, b, rc, by=account.name))

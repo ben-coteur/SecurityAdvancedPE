@@ -40,8 +40,8 @@ Een tweede beoordeling, van de handleiding v1.4 tegenover de beoordelingscheckli
 
 | Punt | Status |
 |---|---|
-| Tokens per analist met een rol (RBAC) | gepland na HTTPS |
-| Managementnetwerk verder beveiligen (ufw op wazuh en soar, LAN-regel versmallen) | gepland |
+| Tokens per analist met een rol (RBAC) | **Gebouwd** (versie 0.5): rollen lezer, analist, admin en het vier-ogenprincipe; labtest gepland ([accounts-en-hardening.md](accounts-en-hardening.md)) |
+| Managementnetwerk verder beveiligen (ufw op wazuh en soar, LAN-regel versmallen) | **Gebouwd** (versie 0.5): script voor ufw op wazuh, stappen voor pfSense; labtest gepland |
 | GitHub Actions met tests en securityscans | **Klaar**, groen op 02/12 |
 | Incident response playbook | **Klaar**: [incident-response.md](incident-response.md) |
 | Meetbare testresultaten | **Deels**: vertraging tot de Mini-SOAR (mediaan 1 s over 34 alerts), alerts tegenover cases; tijd van goedkeuring tot blokkering nog af te lezen ([TESTING.md](../TESTING.md#meetresultaten)) |
@@ -55,7 +55,7 @@ Een tweede beoordeling, van de handleiding v1.4 tegenover de beoordelingscheckli
 
 ## Volgende stappen
 
-1. De MITRE-id van 5763 (case #11) en de tijd tussen goedkeuring en blokkering uit de audittrail noteren.
+1. Deel 16 in het lab uitvoeren volgens [accounts-en-hardening.md](accounts-en-hardening.md) (L20–L26).
+2. De MITRE-id van 5763 (case #11) en de tijd tussen goedkeuring en blokkering uit de audittrail noteren.
 3. Optioneel: `requirements.lock` van soar toevoegen, zodat pip-audit de exacte versies controleert.
-4. Tokens per analist; ufw op wazuh en soar.
-5. Handleiding v1.5, eindrapport, presentatie en demo.
+4. Handleiding v1.5, eindrapport, presentatie en demo.

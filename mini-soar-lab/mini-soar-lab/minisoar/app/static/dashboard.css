@@ -86,6 +86,8 @@ button.link:hover { background: none; text-decoration-thickness: 2px; }
 .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .toggle { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); user-select: none; }
 
+.whoami { color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.whoami:empty { display: none; }
 .health { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2); font-size: 13px; }
 .health::before {
   content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--muted);

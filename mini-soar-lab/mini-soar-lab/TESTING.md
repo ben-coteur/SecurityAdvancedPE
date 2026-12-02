@@ -70,6 +70,18 @@ Per test: wat we verwachtten, wat we effectief zagen, de status en waar het bewi
 | 41 | Rate limiting | 429 boven de limiet | 111 van 150 snelle verzoeken: 429 | Geslaagd 02/12 | L19 |
 | 42 | `/docs` en `/openapi.json` | 404 | 404 | Geslaagd 02/12 | L19, `test_docs_disabled_by_default` |
 
+## Persoonlijke accounts en hardening (versie 0.5)
+
+| # | Test | Verwacht | Effectief | Status | Bewijs |
+|---|---|---|---|---|---|
+| 43 | Analist keurt eigen voorstel goed | geweigerd (403), niets op pfSense | in de unittests zoals verwacht | Unittest; lab gepland (L23) | `test_analyst_cannot_approve_own_proposal` |
+| 44 | Andere analist of admin keurt goed | actief, naam in *Beslist door* en in de audittrail | in de unittests zoals verwacht | Unittest; lab gepland (L23) | `test_other_analyst_approves_and_is_recorded`, `test_admin_override_is_visible_in_audit` |
+| 45 | Lezer probeert een voorstel | 403 | – | Gepland (L24) | `test_role_permissions` |
+| 46 | Gedeeld admin-token via het netwerk | 401 zodra er persoonlijke accounts zijn | in de unittests zoals verwacht | Unittest; lab gepland (L25) | `test_shared_token_only_local_once_accounts_exist` |
+| 47 | ufw op wazuh | beheer werkt, soar → wazuh:22 geblokkeerd, agent actief | – | Gepland (L21) | – |
+| 48 | Management naar de labsegmenten | alleen SSH en ping | – | Gepland (L22) | – |
+| 49 | Back-up van de databank bruikbaar | `integrity_check` = ok | – | Gepland (L26) | – |
+
 ## Automatische scans (GitHub Actions)
 
 | # | Scan | Verwacht | Effectief | Status | Bewijs |
@@ -86,7 +98,7 @@ De eerste run faalde op twee punten, en die zijn bewust in het bewijs opgenomen:
 
 ## Unittests
 
-63 tests, allemaal OK (lokaal wordt de test op `/docs` overgeslagen als FastAPI ontbreekt; in GitHub Actions draait hij wel). Lijst per onderwerp in [docs/tests-en-foutafhandeling.md](docs/tests-en-foutafhandeling.md#1-unittests).
+75 tests, allemaal OK (lokaal wordt de test op `/docs` overgeslagen als FastAPI ontbreekt; in GitHub Actions draait hij wel). Lijst per onderwerp in [docs/tests-en-foutafhandeling.md](docs/tests-en-foutafhandeling.md#1-unittests).
 
 ## Meetresultaten
 

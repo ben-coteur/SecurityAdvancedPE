@@ -9,7 +9,7 @@ attack ──SSH──► server ──agent──► Wazuh ──Integrator─�
 
 Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD met trust boundaries](docs/threat-model.md#4-datastroomdiagram-met-trust-boundaries).
 
-## Status (2 december 2026, versie 0.4)
+## Status (2 december 2026, versie 0.5)
 
 | Fase | Wat | Aangetoond in het lab |
 |---|---|---|
@@ -19,7 +19,7 @@ Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD 
 | 3 | Risicoscore met uitleg, AbuseIPDB-CTI voor publieke IP's | scores 38 en 40 (middel); CTI-opvraging ok |
 | 4 | Goedgekeurde blokkering van 15 minuten via `SOAR_BLOCKLIST` | ping en SSH geblokkeerd; opheffen en automatisch vervallen werken |
 
-63 unittests en 30 AppSec-controles op de draaiende dienst slagen. Sinds versie 0.4 loopt alle verkeer naar de Mini-SOAR via **HTTPS** met een eigen lab-CA ([docs/https.md](docs/https.md)). Op 2 december zijn ook de brute force op root (hoog 68, automatisch voorstel), de dubbele alert en het herladen van pfSense in het lab aangetoond. Alle tests met verwacht en effectief resultaat: **[TESTING.md](TESTING.md)**.
+75 unittests en 30 AppSec-controles op de draaiende dienst slagen. Sinds versie 0.4 loopt alle verkeer naar de Mini-SOAR via **HTTPS** met een eigen lab-CA ([docs/https.md](docs/https.md)). Op 2 december zijn ook de brute force op root (hoog 68, automatisch voorstel), de dubbele alert en het herladen van pfSense in het lab aangetoond. Versie 0.5 voegt **persoonlijke accounts** met rollen en het vier-ogenprincipe toe, en ufw op wazuh ([docs/accounts-en-hardening.md](docs/accounts-en-hardening.md)); de labtests daarvan volgen. Alle tests met verwacht en effectief resultaat: **[TESTING.md](TESTING.md)**.
 
 ## Security
 
@@ -28,6 +28,7 @@ Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD 
 | Threat model (STRIDE, DFD, trust boundaries, restrisico's) | [docs/threat-model.md](docs/threat-model.md) |
 | Application security en de AppSec-controle | [docs/appsec.md](docs/appsec.md) |
 | HTTPS via NGINX met een eigen lab-CA, rate limiting | [docs/https.md](docs/https.md) |
+| Persoonlijke accounts, vier-ogenprincipe, ufw op wazuh | [docs/accounts-en-hardening.md](docs/accounts-en-hardening.md) |
 | Risicomodel en de onderbouwing van de drempels | [docs/risicomodel.md](docs/risicomodel.md) |
 | CTI, en waarom reputatie alleen niet volstaat | [docs/cti.md](docs/cti.md) |
 | MITRE ATT&CK en NIST CSF 2.0 | [docs/mitre-attack.md](docs/mitre-attack.md), [docs/nist-csf.md](docs/nist-csf.md) |

@@ -1,4 +1,4 @@
-/* Mini-SOAR dashboard (fase 1).
+/* Mini-SOAR dashboard (fase 1-4, persoonlijke accounts sinds versie 0.5).
  * Alle gegevens worden met textContent ingevoegd, nooit als HTML: logregels en
  * gebruikersnamen kunnen door een aanvaller gekozen tekst bevatten. */
 "use strict";
@@ -8,7 +8,12 @@ const REFRESH_MS = 10000;
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 const state = { token: null, origin: "", selectedCase: null, timer: null, loading: false,
-                actions: [], response: null, confirm: null };
+                actions: [], response: null, confirm: null, me: null };
+
+// Wat het aangemelde account mag (zie app/accounts.py). De API controleert dit opnieuw;
+// het dashboard verbergt alleen knoppen die toch geweigerd zouden worden.
+const canRespond = () => !!(state.me && state.me.rechten.includes("respons"));
+const isAdmin = () => !!(state.me && state.me.rol === "admin");
 
 // ---------- hulpfuncties ----------
 const $ = (id) => document.getElementById(id);
@@ -129,13 +134,15 @@ function showApp() {
 async function login(token) {
   state.token = token;
   try {
-    await api("/api/v1/cases?limit=1");
+    state.me = await api("/api/v1/whoami");
   } catch (e) {
     state.token = null;
-    showLogin(e instanceof AuthError ? "Dit token wordt geweigerd. Controleer MINISOAR_ADMIN_TOKEN."
+    state.me = null;
+    showLogin(e instanceof AuthError ? "Dit token wordt geweigerd. Gebruik je persoonlijke token."
                                      : "De Mini-SOAR is niet bereikbaar.");
     return;
   }
+  $("whoami").textContent = `${state.me.naam} · ${state.me.rol}`;
   storageSet(TOKEN_KEY, token);
   showApp();
   await refresh();
@@ -145,8 +152,10 @@ async function login(token) {
 function logout() {
   storageDel(TOKEN_KEY);
   state.token = null;
+  state.me = null;
   state.selectedCase = null;
   $("token").value = "";
+  $("whoami").textContent = "";
   showLogin();
 }
 
@@ -464,12 +473,14 @@ function responseBlock(c) {
   if (c.origin !== "wazuh") reason = "Testfixtures leiden nooit tot een blokkering.";
   else if (!c.srcip) reason = "Geen bron-IP in deze case.";
   else if (!levels.includes(c.risk_level)) reason = `Alleen bij risico ${levels.join(" of ")}.`;
+  if (!reason && !canRespond()) reason = `Je rol (${state.me ? state.me.rol : "onbekend"}) mag geen blokkering voorstellen.`;
   if (reason) { box.append(el("p", { class: "muted", text: reason })); return box; }
   const btn = el("button", { type: "button", class: "primary",
     text: `Blokkering van ${c.srcip} voorstellen` });
   btn.addEventListener("click", () => runAction(`/api/v1/cases/${c.id}/propose`, "Voorstel gemaakt."));
   box.append(btn, el("p", { class: "muted small",
-    text: `Daarna is nog een goedkeuring nodig. Duur: ${(resp && resp.duration_minutes) || 15} minuten.` }));
+    text: `Daarna is nog een goedkeuring nodig, door een andere analist of een admin (vier-ogenprincipe). ` +
+          `Duur: ${(resp && resp.duration_minutes) || 15} minuten.` }));
   return box;
 }
 
@@ -491,10 +502,23 @@ async function runAction(path, okText) {
 
 function actionButtons(a) {
   const cell = el("div", { class: "btn-row" });
+  if (!canRespond() && (a.status === "voorgesteld" || a.status === "actief")) {
+    cell.append(el("span", { class: "muted small", text: "alleen lezen" }));
+    return cell;
+  }
   if (a.status === "voorgesteld") {
+    const own = state.me && a.proposed_by === state.me.naam;
+    const no = el("button", { type: "button", text: own ? "Intrekken" : "Weigeren" });
+    no.addEventListener("click", () => runAction(`/api/v1/actions/${a.id}/reject`,
+      own ? "Voorstel ingetrokken." : "Voorstel geweigerd."));
+    if (own && !isAdmin()) {
+      cell.append(el("span", { class: "muted small", text: "Eigen voorstel: wacht op een andere analist" }), no);
+      return cell;
+    }
     const confirming = state.confirm === a.id;
     const ok = el("button", { type: "button", class: confirming ? "danger" : "primary",
-      text: confirming ? `Bevestig: blokkeer ${a.ip}` : "Goedkeuren" });
+      text: confirming ? (own ? `Bevestig (vier-ogen overschrijven): blokkeer ${a.ip}` : `Bevestig: blokkeer ${a.ip}`)
+                       : "Goedkeuren" });
     ok.addEventListener("click", () => {
       if (state.confirm === a.id) {
         runAction(`/api/v1/actions/${a.id}/approve`, `${a.ip} staat nu in SOAR_BLOCKLIST.`);
@@ -504,8 +528,6 @@ function actionButtons(a) {
         setTimeout(() => { if (state.confirm === a.id) { state.confirm = null; renderActions(); } }, 6000);
       }
     });
-    const no = el("button", { type: "button", text: "Weigeren" });
-    no.addEventListener("click", () => runAction(`/api/v1/actions/${a.id}/reject`, "Voorstel geweigerd."));
     cell.append(ok, no);
   } else if (a.status === "actief") {
     const rel = el("button", { type: "button", text: "Nu opheffen" });
@@ -545,6 +567,7 @@ function renderActions() {
       el("td", {}, caseBtn),
       el("td", {}, [actionBadge(a.status), a.last_error ? el("div", { class: "small error-text", text: a.last_error }) : null]),
       el("td", { text: a.proposed_by }),
+      el("td", { text: a.decided_by || (a.ended_by && a.ended_by !== "systeem" ? a.ended_by : "–") }),
       el("td", { class: "nowrap", text: when }),
       el("td", {}, actionButtons(a)),
     ]));
