@@ -1,12 +1,12 @@
 # Installatiehandleiding Mini SOAR lab
 
-> Markdown-versie, automatisch omgezet uit [Installatiehandleiding_Mini_SOAR_lab_v1.4.docx](Installatiehandleiding_Mini_SOAR_lab_v1.4.docx). Het Word-bestand is de bronversie.
+> Markdown-versie, automatisch omgezet uit [Installatiehandleiding_Mini_SOAR_lab_v1.5.docx](Installatiehandleiding_Mini_SOAR_lab_v1.5.docx). Het Word-bestand is de bronversie.
 
 pfSense en Ubuntu met Wazuh monitoring
 
-Versie 1.4 • 23 november 2026 • Ben Coteur en projectpartner
+Versie 1.5 • 2 december 2026 • Ben Coteur en projectpartner
 
-Deze handleiding beschrijft hoe de vandaag opgebouwde VMware-labomgeving opnieuw geïnstalleerd en gecontroleerd kan worden. De omgeving bevat vijf VM’s: pfSense, Ubuntu attack, Ubuntu server, Wazuh en soar (Mini-SOAR). De stappen lopen tot een SSH-detectie die als case in de Mini-SOAR verschijnt.
+Deze handleiding beschrijft hoe de vandaag opgebouwde VMware-labomgeving opnieuw geïnstalleerd en gecontroleerd kan worden. De omgeving bevat vijf VM’s: pfSense, Ubuntu attack, Ubuntu server, Wazuh en soar (Mini-SOAR). De stappen lopen van de virtuele netwerken tot een SSH-aanval die als case met risicoscore in de Mini-SOAR verschijnt en na goedkeuring tijdelijk op pfSense geblokkeerd wordt, met HTTPS en persoonlijke accounts.
 
 ## Wat is al aangetoond
 
@@ -14,9 +14,24 @@ De twee Ubuntu-endpoints communiceren via pfSense. SSH vanaf de Windows-host wer
 
 Op 22 en 23 november 2026 is het lab opnieuw opgebouwd (pfSense 2.9.2, gebruiker timo i.p.v. ben) en zijn deel 11 tot 14 getest: van alert en risicoscore tot een goedgekeurde, tijdelijke blokkering op pfSense.
 
+Op 2 december 2026 zijn deel 15 (HTTPS via NGINX met een eigen lab-CA) en deel 16 (persoonlijke accounts, vier-ogenprincipe, host-firewall op wazuh en een smallere LAN-regel) toegevoegd en getest. De AppSec-controle op de draaiende dienst gaf 32 van 32. Code, scripts, testresultaten en het threat model staan op GitHub in de repository ben-coteur/SecurityAdvancedPE, map mini-soar-lab.
+
 ## Afbakening
 
 Blokkeren gebeurt alleen voor adressen uit ATTACK en altijd pas na menselijke goedkeuring. De aanvalsmachine draait Ubuntu Server, niet Kali.
+
+In de opdrachten staat \<gebruiker\> voor je gebruikersnaam op de betreffende VM. In het lab was dat ben bij de eerste opbouw en timo bij de tweede.
+
+## Gebruikte versies
+
+| **Onderdeel** | **Versie**                                                                |
+|---------------|---------------------------------------------------------------------------|
+| pfSense       | CE 2.9.2-RELEASE (Netgate Installer); de eerste opbouw gebruikte CE 2.6.0 |
+| Ubuntu Server | 24.04 LTS (24.04.5) op attack, server, wazuh en soar                      |
+| Wazuh         | 4.14, all-in-one op wazuh; agent op server                                |
+| Mini-SOAR     | versie 0.5: Python 3.12, FastAPI met Uvicorn, SQLite (schemaversie 4)     |
+| NGINX         | 1.24.0 (Ubuntu-pakket) op soar, vanaf deel 15                             |
+| VMware        | Workstation, host Windows                                                 |
 
 ## Leesvolgorde
 
@@ -36,6 +51,8 @@ Blokkeren gebeurt alleen voor adressen uit ATTACK en altijd pas na menselijke go
 | 12       | Wazuh-alerts naar de Mini-SOAR (fase 2)    |
 | 13       | Risicoscore en CTI (fase 3)                |
 | 14       | Goedgekeurde blokkering (fase 4)           |
+| 15       | HTTPS voor de Mini-SOAR                    |
+| 16       | Persoonlijke accounts en hardening         |
 
 Hardwarewaarden voor attack, server en pfSense zijn voorgestelde labwaarden; ze zijn niet als werkelijk toegewezen resources bevestigd. Wazuh is voorbereid met ongeveer 8 GB RAM en een virtuele schijf van 60 GB.
 
@@ -56,6 +73,7 @@ Maak via de netwerkadapterinstellingen van een VM twee LAN Segments aan: ATTACK 
 | attack         | ATTACK      | 10.10.20.50/24 • GW 10.10.20.1 |
 | server         | SERVERS     | 10.10.30.10/24 • GW 10.10.30.1 |
 | wazuh          | VMnet1      | 10.10.40.20/24 • GW 10.10.40.1 |
+| soar           | VMnet1      | 10.10.40.30/24 • GW 10.10.40.1 |
 | Windows VMnet1 | VMnet1      | 10.10.40.10/24 • geen gateway  |
 
 ## 2 Stel de Windows hostadapter in
@@ -70,6 +88,7 @@ Open Win+R → ncpa.cpl. Open de eigenschappen van VMware Network Adapter VMnet1
 | attack  | 1–2 vCPU             | 1–2 GB  | 20 GB      |
 | server  | 1–2 vCPU             | 1–2 GB  | 20 GB      |
 | wazuh   | 4 vCPU               | 8 GB    | 60 GB      |
+| soar    | 1–2 vCPU             | 2 GB    | 20 GB      |
 
 Op een laptop met 16 GB RAM draaien niet alle VM’s comfortabel tegelijk. Sluit attack en server af tijdens de Wazuh-installatie en start alleen de VM’s die nodig zijn. Geef CPU’s bij voorkeur op als één processor met het gewenste aantal cores.
 
@@ -83,7 +102,7 @@ Maak een nieuwe VM met het passende FreeBSD 64-bit gastprofiel en voeg vier netw
 
 Koppel de pfSense-installatiemedia en start de VM. Doorloop de installer, kies Install en gebruik een begeleide schijfindeling op de uitsluitend voor deze VM bedoelde virtuele schijf. Bij een ZFS-keuze volstaat een enkele schijf zonder redundantie voor dit lab. Bevestig het wissen van alleen die virtuele schijf. Herstart en ontkoppel de installatie-ISO.
 
-De gebruikte labinstallatie toont pfSense CE 2.6.0. Die oude versie is hier als waargenomen versie vastgelegd, niet als aanbeveling voor een nieuwe installatie. Gebruik bij een nieuwe opbouw een ondersteunde officiële release; installerschermen kunnen verschillen.
+Definitieve opstelling: pfSense CE 2.9.2, geïnstalleerd met de Netgate Installer zoals hieronder. De eerste opbouw (9 november 2026) gebruikte pfSense CE 2.6.0; die versie wordt niet meer ondersteund en is geen aanbeveling meer.
 
 Tweede opbouw met de Netgate Installer. Download de gratis installer via shop.netgate.com, kies AMD64 ISO IPMI/Virtual Machines en pak het .iso.gz-bestand uit tot een .iso. De installer is online en heeft internet via WAN nodig. Laat LAN in de installer leeg; LAN, OPT1 en OPT2 volgen in 2.3 en 2.4.
 
@@ -101,16 +120,16 @@ Waargenomen: pfSense 2.9.2-RELEASE met WAN op em0 via DHCP.
 
 ## 3 Wijs interfaces toe met consoleoptie 1
 
-Kies 1 — Assign Interfaces. Antwoord n op de VLAN-vraag. Wijs WAN, LAN, OPT1 en OPT2 toe op basis van de MAC-adressen; bevestig daarna met y. In de huidige VM is de toewijzing als volgt. Andere VM’s kunnen andere namen of MAC-adressen hebben.
+Kies 1 — Assign Interfaces. Antwoord n op de VLAN-vraag. Wijs WAN, LAN, OPT1 en OPT2 toe op basis van de MAC-adressen; bevestig daarna met y. In de definitieve opstelling is de toewijzing als volgt.
 
-| **Rol** | **Huidige interface** | **Aansluiting**   |
-|---------|-----------------------|-------------------|
-| WAN     | em0                   | NAT               |
-| LAN     | em3                   | VMnet1 management |
-| OPT1    | em1                   | ATTACK            |
-| OPT2    | em2                   | SERVERS           |
+| **Rol** | **Interface** | **Aansluiting**   |
+|---------|---------------|-------------------|
+| WAN     | em0           | NAT               |
+| LAN     | em1           | VMnet1 management |
+| OPT1    | em2           | ATTACK            |
+| OPT2    | em3           | SERVERS           |
 
-Bij de tweede opbouw was de toewijzing WAN em0, LAN em1, OPT1 em2 en OPT2 em3. Ongebruikte interfaces tonen down zolang ze niet toegewezen zijn; dat is normaal.
+Bij de eerste opbouw was de toewijzing anders (LAN em3, OPT1 em1, OPT2 em2). Wijs daarom altijd toe op MAC-adres, niet op interfacenaam. Ongebruikte interfaces tonen down zolang ze niet toegewezen zijn; dat is normaal.
 
 ## 4 Stel interne IP adressen in met consoleoptie 2
 
@@ -157,7 +176,7 @@ ATTACK address in de DNS-regel van 3.4 is een keuze in de bestemmingslijst; het 
 
 ## 4 Management en naamomzetting
 
-Behoud voor deze basis de anti-lockoutregel en de standaard LAN IPv4-toestemmingsregel. Beperk management later gericht. Er zijn geen inkomende WAN-regels of portforwards nodig. Laat Firewall → NAT → Outbound op Automatic staan en controleer dat de interne subnetten via WAN worden vertaald.
+Behoud voor deze basis de anti-lockoutregel en de standaard LAN IPv4-toestemmingsregel. Beperk management later gericht: deel 16.5 laat het management naar ATTACK en SERVERS alleen nog SSH en ping toe. Er zijn geen inkomende WAN-regels of portforwards nodig. Laat Firewall → NAT → Outbound op Automatic staan en controleer dat de interne subnetten via WAN worden vertaald.
 
 Controleer onder Services → DNS Resolver dat management en SERVERS worden beluisterd en dat de subnetten toegang hebben. Voor DNS op attack voeg je apart TCP/UDP 53 van 10.10.20.50 naar ATTACK address 10.10.20.1 toe. Internet op attack is optioneel; gebruik voor pakketinstallaties zo nodig dezelfde private-netwerkblokkering en HTTP/HTTPS-uitzonderingen als op SERVERS, na de specifieke labregels.
 
@@ -171,7 +190,7 @@ Gebruik voor beide VM’s Ubuntu Server 24.04 LTS amd64 en het Ubuntu 64-bit gas
 
 ## 2 Doorloop de Ubuntu installer op elke VM
 
-Kies taal en toetsenbord, Ubuntu Server zonder desktop, geen proxy en de standaard Ubuntu-mirror. Gebruik de volledige virtuele schijf van de betreffende VM. Maak gebruiker ben met een eigen wachtwoord. Kies hostnaam attack op de aanvalsmachine en server op het testendpoint. Vink Install OpenSSH server aan en sla optionele featured snaps over.
+Kies taal en toetsenbord, Ubuntu Server zonder desktop, geen proxy en de standaard Ubuntu-mirror. Gebruik de volledige virtuele schijf van de betreffende VM. Maak een gebruiker met een eigen wachtwoord (in deze handleiding \<gebruiker\>). Kies hostnaam attack op de aanvalsmachine en server op het testendpoint. Vink Install OpenSSH server aan en sla optionele featured snaps over.
 
 Bij Edit IPv4 → Manual gebruik je de gegevens hieronder. Het veld Subnet vraagt het netwerk met prefix; het veld Address vraagt alleen het hostadres. Geen DHCP-server is actief op de LAN Segments.
 
@@ -267,8 +286,8 @@ route -p add 10.10.30.0 mask 255.255.255.0 10.10.40.1
 Bestaat de tijdelijke route al, verwijder alleen die labroute met route delete 10.10.20.0 of route delete 10.10.30.0 en voeg haar opnieuw permanent toe. Verbind daarna vanuit een lokaal PowerShell-tabblad:
 
 ``` bash
-ssh ben@10.10.20.50
-ssh ben@10.10.30.10
+ssh <gebruiker>@10.10.20.50
+ssh <gebruiker>@10.10.30.10
 ```
 
 Controle na herstart: ip -br addr en ip route. Test vanaf attack: ping -c 4 10.10.30.10. Verwacht vier antwoorden als beide machines draaien en de ICMP-regel actief is.
@@ -277,14 +296,14 @@ Controle na herstart: ip -br addr en ip route. Test vanaf attack: ping -c 4 10.1
 
 ## 1 Installeer Ubuntu Server
 
-Maak een nieuwe VM wazuh met Ubuntu Server 24.04 LTS amd64, 1 processor met 4 cores, 8192 MB RAM, een dynamisch groeiende schijf van 60 GB en één adapter op VMnet1. Installeer Ubuntu zonder desktop, hostnaam wazuh, gebruiker ben en OpenSSH server. De officiële kleine all-in-one Wazuh-opstelling adviseert 4 vCPU, 8 GiB RAM en 50 GB opslag \[1\].
+Maak een nieuwe VM wazuh met Ubuntu Server 24.04 LTS amd64, 1 processor met 4 cores, 8192 MB RAM, een dynamisch groeiende schijf van 60 GB en één adapter op VMnet1. Installeer Ubuntu zonder desktop, hostnaam wazuh, gebruiker \<gebruiker\> en OpenSSH server. De officiële kleine all-in-one Wazuh-opstelling adviseert 4 vCPU, 8 GiB RAM en 50 GB opslag \[1\].
 
 ## 2 Netwerk en SSH
 
 Gebruik bij de installer Manual IPv4: subnet 10.10.40.0/24, adres 10.10.40.20, gateway en DNS 10.10.40.1. Als dit is overgeslagen, gebruik de tijdelijke ip-opdrachten uit deel 4 met deze managementadressen. Activeer SSH en maak vervolgens Netplan permanent zoals in deel 5.
 
 ``` bash
-ssh ben@10.10.40.20
+ssh <gebruiker>@10.10.40.20
 ```
 
 Deze SSH-opdracht voer je op Windows uit. Management zit op hetzelfde subnet; er is geen extra Windows-route of WAN-portforward nodig.
@@ -425,7 +444,7 @@ Controleer dat de blokkeerlijst het attack-IP niet bevat en dat de SSH-regel act
 
 ``` bash
 ssh -o PubkeyAuthentication=no \
--o PreferredAuthentications=password ben@10.10.30.10
+-o PreferredAuthentications=password <gebruiker>@10.10.30.10
 ```
 
 ## 2 Zoek de alerts in Wazuh
@@ -492,11 +511,21 @@ Test-NetConnection is een Windows PowerShell-commando. Gebruik op Ubuntu nc voor
 
 ## Werk veilig afsluiten en hervatten
 
-Bewaar de pfSense-configuratie via Diagnostics → Backup & Restore en documenteer wijzigingen en de AI-hulp in GitHub. Bewaar alleen geanonimiseerde voorbeeldalerts en geen wachtwoorden. Sluit Ubuntu netjes af met sudo shutdown -h now. Sluit pfSense als laatste af via het menu. Start bij hervatten eerst pfSense, daarna Wazuh en vervolgens de endpoints.
+Bewaar de pfSense-configuratie via Diagnostics → Backup & Restore en documenteer wijzigingen en de AI-hulp in GitHub. Bewaar alleen geanonimiseerde voorbeeldalerts en geen wachtwoorden. Sluit Ubuntu netjes af met sudo shutdown -h now. Sluit pfSense als laatste af via het menu. Start bij hervatten in deze volgorde: pfSense, wazuh (3 tot 5 minuten wachten), soar, server en attack. Sluit af in de omgekeerde volgorde, nooit met de stopknop van VMware, en neem na een geslaagde stap een snapshot van de uitgeschakelde VM's.
+
+Aanvullingen uit de tweede opbouw en de sessie van 2 december 2026:
+
+| **Probleem**                                           | **Controle en aanpak**                                                                                                                                                 |
+|--------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Geen internet; Temporary failure resolving             | Status → Interfaces in pfSense: staat DHCP op WAN op down (bv. na een pauze van de VM), klik Renew. Werkt het niet, herstart de VMware NAT- en DHCP-dienst op Windows. |
+| VM appears to be in use na een vastgelopen pc          | Take Ownership. Helpt dat niet: VMware sluiten en de mappen \*.lck in de map van de VM verwijderen. Daarna de controles uit deel 15.7 en 16.7.                         |
+| SSH of dashboard vanaf Windows geweigerd na deel 15–16 | Windows moet 10.10.40.10 hebben: ufw op soar en wazuh laat beheer alleen vanaf dat adres toe (ipconfig).                                                               |
 
 # 11 Mini-SOAR ontvanger en dashboard
 
 Dit deel voegt de vijfde VM soar toe met de Mini-SOAR: een FastAPI-ontvanger met tokenauthenticatie, validatie, SQLite-opslag, deduplicatie en een dashboard. Alles staat in minisoar-fase1.tar.gz: code, dashboard, testfixtures, unittests, het installatiescript deploy/install-demo.sh en het Wazuh-integratiescript integrations/custom-minisoar.
+
+Deel 11 tot 14 gebruiken http://10.10.40.30:8000, zoals bij de eerste installatie. Deel 15 schakelt over op HTTPS: daarna is het dashboard https://10.10.40.30 en is poort 8000 van buitenaf dicht. Deel 16 vervangt het gedeelde admin-token door persoonlijke accounts.
 
 | **Onderdeel** | **Keuze**                                                                                        |
 |---------------|--------------------------------------------------------------------------------------------------|
@@ -518,8 +547,8 @@ Maak een VM soar met Ubuntu Server 24.04 LTS, 1 processor met 2 cores, 2048 MB R
 Zoek het adres in de VM met hostname -I. Kopieer het archief vanuit Windows PowerShell en meld je aan:
 
 ``` powershell
-scp $HOME\Downloads\minisoar-fase1.tar.gz timo@<IP-van-soar>:~/
-ssh timo@<IP-van-soar>
+scp $HOME\Downloads\minisoar-fase1.tar.gz <gebruiker>@<IP-van-soar>:~/
+ssh <gebruiker>@<IP-van-soar>
 ```
 
 Op soar:
@@ -571,7 +600,7 @@ sudo netplan get
 sudo shutdown -h now
 ```
 
-Zet in VMware de netwerkadapter van soar op Custom: VMnet1 en start de VM. Verwacht in de console 10.10.40.30/24 op ens33 en default via 10.10.40.1. Meld je daarna aan met ssh timo@10.10.40.30.
+Zet in VMware de netwerkadapter van soar op Custom: VMnet1 en start de VM. Verwacht in de console 10.10.40.30/24 op ens33 en default via 10.10.40.1. Meld je daarna aan met ssh \<gebruiker\>@10.10.40.30.
 
 ## 5 Host-firewall op soar
 
@@ -624,7 +653,7 @@ sudo sed -n 's/^MINISOAR_WAZUH_TOKEN=//p' /etc/minisoar/minisoar.env
 Kopieer het script als bestand vanuit Windows PowerShell. Lange codeblokken plakken kan het bestand beschadigen.
 
 ``` powershell
-scp $HOME\Downloads\custom-minisoar timo@10.10.40.20:~/
+scp $HOME\Downloads\custom-minisoar <gebruiker>@10.10.40.20:~/
 ```
 
 Op wazuh:
@@ -732,7 +761,11 @@ Elke case krijgt een risicoscore van 0 tot 100. De score is een optelsom van zes
 | Correlatie    | 10      | Andere regel van hetzelfde bron-IP op dezelfde machine binnen 60 minuten        |
 | CTI           | 20      | AbuseIPDB-score × 0,2, alleen voor publieke IP-adressen                         |
 
-Het totaal is maximaal 100. Laag is onder 30, middel 30 tot 59 en hoog 60 of meer. Hoog wordt in fase 4 kandidaat voor een tijdelijke blokkering, altijd pas na goedkeuring. De gewichten staan in /etc/minisoar/risk.json; na een wijziging herstart je de dienst, waarna alle open cases opnieuw gescoord worden.
+Laag is onder 30, middel 30 tot 59 en hoog 60 of meer. Hoog wordt in fase 4 kandidaat voor een tijdelijke blokkering, altijd pas na goedkeuring. De gewichten staan in /etc/minisoar/risk.json; na een wijziging herstart je de dienst, waarna alle open cases opnieuw gescoord worden.
+
+Waarom de maxima samen 120 geven en de score toch op 100 stopt: zonder CTI is het maximum precies 40 + 30 + 10 + 10 + 10 = 100. De volledige schaal is dus haalbaar met alleen wat Wazuh ziet, ook in dit lab met privé-adressen. CTI is een toeslag voor publieke IP's, geen deel van het interne bewijs; de score is min(100, som). Alles herschalen naar 100 zou een case zonder CTI op hooguit 83 zetten, en een storing bij AbuseIPDB zou dan alle scores verlagen.
+
+De drempels volgen twee regels. Eén vergissing mag nooit tot een voorstel leiden: één mislukte aanmelding op een gewone server geeft 18, zelfs op root 28. Hoog vraagt minstens twee onafhankelijke signalen: geen enkel onderdeel, ook CTI niet, haalt alleen 60. In het lab gaven drie fouten middel (38 en 40), een brute force op root hoog (68).
 
 | **Scenario**                                              | **Score** | **Niveau** |
 |-----------------------------------------------------------|-----------|------------|
@@ -750,8 +783,8 @@ Maak een gratis account op abuseipdb.com en bevestig je e-mailadres. Maak in je 
 Kopieer het nieuwe archief vanuit Windows PowerShell en voer het updatescript uit op soar:
 
 ``` powershell
-scp $HOME\Downloads\minisoar-fase3.tar.gz timo@10.10.40.30:~/
-ssh timo@10.10.40.30
+scp $HOME\Downloads\minisoar-fase3.tar.gz <gebruiker>@10.10.40.30:~/
+ssh <gebruiker>@10.10.40.30
 tar -xzf minisoar-fase3.tar.gz
 cd minisoar-fase3
 sudo bash deploy/update.sh
@@ -850,8 +883,8 @@ Verwacht OK list, eventueel met 192.0.2.1 erboven. Het script aanvaardt alleen a
 ## 3 Werk soar bij
 
 ``` powershell
-scp $HOME\Downloads\minisoar-fase4.tar.gz timo@10.10.40.30:~/
-ssh timo@10.10.40.30
+scp $HOME\Downloads\minisoar-fase4.tar.gz <gebruiker>@10.10.40.30:~/
+ssh <gebruiker>@10.10.40.30
 tar -xzf minisoar-fase4.tar.gz && cd minisoar-fase4
 sudo bash deploy/update.sh
 ```
@@ -881,7 +914,7 @@ Waargenomen op 23 november 2026: tijdens de blokkering 100% packet loss voor pin
 
 ## 6 Beperkingen
 
-Het IP staat alleen in de actieve pf-tabel, niet in de pfSense-configuratie. Herlaadt pfSense zijn regels, dan zet de Mini-SOAR het IP binnen 30 seconden terug. soar-blocklist staat buiten de configuratie van pfSense: na een herinstallatie moet stap 2 opnieuw. Alle goedkeuringen gebeuren met hetzelfde admin-token en worden gelogd als analist, zonder onderscheid tussen personen.
+Het IP staat alleen in de actieve pf-tabel, niet in de pfSense-configuratie. Herlaadt pfSense zijn regels, dan zet de Mini-SOAR het IP binnen 30 seconden terug. soar-blocklist staat buiten de configuratie van pfSense: na een herinstallatie moet stap 2 opnieuw. Alle goedkeuringen gebeuren met hetzelfde admin-token en worden gelogd als analist, zonder onderscheid tussen personen. Dat is opgelost in deel 16.
 
 ## 7 Problemen oplossen
 
@@ -893,9 +926,242 @@ Het IP staat alleen in de actieve pf-tabel, niet in de pfSense-configuratie. Her
 | Goedkeuren geeft pfSense niet bereikbaar    | Test op soar nc -vz 10.10.40.1 22 en controleer SSH in pfSense.                                                                |
 | IP staat in de tabel maar verkeer gaat door | De Block-regel met SOAR_BLOCKLIST moet bovenaan op ATTACK staan (deel 3.2).                                                    |
 
-## Geplande vervolgstap
+# 15 HTTPS voor de Mini-SOAR
 
-Fase 1 tot 4 van de Mini-SOAR staan in deel 11 tot 14 en zijn in het lab getest. Mogelijke uitbreidingen: aparte accounts per analist voor goedkeuringen, een melding bij een nieuw voorstel, en soar-blocklist zo plaatsen dat het een herinstallatie van pfSense overleeft. Publieke CTI en testfixtures blijven aantoonbaar gescheiden.
+Tot hier gingen de tokens en goedkeuringen onversleuteld over HTTP naar poort 8000. Dit deel zet NGINX met TLS voor de Mini-SOAR, met een eigen lab-CA. Daarna luistert Uvicorn alleen nog op 127.0.0.1. De overgang gebeurt in twee fasen, zodat Wazuh nooit stilvalt. Nodig: Mini-SOAR versie 0.4 of later uit de repository.
+
+| **Onderdeel**     | **Keuze**                                                                                                                                                                                                   |
+|-------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Proxy             | NGINX op 10.10.40.30:443; Uvicorn na fase B alleen op 127.0.0.1:8000                                                                                                                                        |
+| Lab-CA            | ECDSA P-256, 825 dagen, name constraints: alleen 10.10.40.0/24 en soar. Sleutel in /root/minisoar-ca (alleen root).                                                                                         |
+| Servercertificaat | 397 dagen, voor IP 10.10.40.30 en DNS soar; vernieuwen met setup-https.sh --renew                                                                                                                           |
+| Clients           | Windows vertrouwt de lab-CA in het eigen gebruikersprofiel. De Integrator vertrouwt alleen de lab-CA (/var/ossec/etc/minisoar-ca.pem); bij een TLS-fout verstuurt hij niets en valt hij niet terug op HTTP. |
+| NGINX             | TLS 1.2 en 1.3, HSTS, body maximaal 64 KiB, rate limiting per bron-IP: alerts 30/s (burst 60), de rest 20/s (burst 40), daarboven HTTP 429                                                                  |
+| API-documentatie  | /docs en /openapi.json uitgeschakeld (MINISOAR_API_DOCS=1 zet ze aan)                                                                                                                                       |
+
+## 1 Werk soar bij
+
+Pak de zip van de repository altijd uit in de root van je clone, en kopieer daarna vanuit de map mini-soar-lab. In PowerShell:
+
+``` bash
+scp -r minisoar <gebruiker>@10.10.40.30:~/minisoar-v05
+```
+
+Op soar:
+
+``` bash
+sudo bash ~/minisoar-v05/deploy/update.sh
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8000/docs
+```
+
+Verwacht 404: de API-documentatie staat uit. Wazuh werkt nog via poort 8000.
+
+## 2 Fase A: lab-CA, certificaat en NGINX
+
+``` bash
+sudo bash ~/minisoar-v05/deploy/setup-https.sh
+```
+
+Het script installeert NGINX, maakt de lab-CA en het servercertificaat, opent 443 in ufw voor wazuh en Windows en controleert https://10.10.40.30/health. Onderaan staan de SHA-1- en SHA-256-vingerafdruk van de lab-CA; laat dat venster open. Heeft soar geen internet, kijk dan eerst naar WAN in pfSense (deel 10).
+
+## 3 Laat Windows de lab-CA vertrouwen
+
+/etc/minisoar is niet leesbaar voor je gewone gebruiker; daar staan ook de tokens. Zet daarom eerst een kopie van het CA-certificaat, dat niet geheim is, in je thuismap. Op soar:
+
+``` bash
+sudo install -m 644 -o "$USER" -g "$USER" /etc/minisoar/tls/ca.crt ~/minisoar-lab-ca.crt
+```
+
+In PowerShell:
+
+``` powershell
+scp <gebruiker>@10.10.40.30:minisoar-lab-ca.crt $HOME\Downloads\minisoar-lab-ca.crt
+certutil -user -addstore Root $HOME\Downloads\minisoar-lab-ca.crt
+```
+
+Windows toont een waarschuwing met de vingerafdruk (sha1). Klik alleen op Ja als die gelijk is aan de SHA-1 uit stap 2. Sluit alle browservensters en open https://10.10.40.30: slotje, uitgever Mini-SOAR lab CA.
+
+## 4 Zet Wazuh op HTTPS
+
+In PowerShell, in de map mini-soar-lab:
+
+``` powershell
+scp $HOME\Downloads\minisoar-lab-ca.crt <gebruiker>@10.10.40.20:/tmp/
+scp minisoar\integrations\custom-minisoar <gebruiker>@10.10.40.20:/tmp/
+```
+
+Op wazuh:
+
+``` bash
+sudo install -o root -g wazuh -m 640 /tmp/minisoar-lab-ca.crt /var/ossec/etc/minisoar-ca.pem
+sudo openssl x509 -in /var/ossec/etc/minisoar-ca.pem -noout -fingerprint -sha256
+sudo install -o root -g wazuh -m 750 /tmp/custom-minisoar /var/ossec/integrations/custom-minisoar
+rm /tmp/minisoar-lab-ca.crt /tmp/custom-minisoar
+sudo cp -p /var/ossec/etc/ossec.conf /var/ossec/etc/ossec.conf.voor-https
+sudo sed -i 's#<hook_url>http://10.10.40.30:8000/api/v1/alerts</hook_url>#<hook_url>https://10.10.40.30/api/v1/alerts</hook_url>#' /var/ossec/etc/ossec.conf
+sudo grep -c '<hook_url>https://10.10.40.30/api/v1/alerts</hook_url>' /var/ossec/etc/ossec.conf
+sudo systemctl restart wazuh-manager
+```
+
+De SHA-256 moet gelijk zijn aan die uit stap 2 en grep -c moet 2 geven: beide integratieblokken.
+
+## 5 Test een alert via HTTPS
+
+Op attack één fout wachtwoord, dan Ctrl+C:
+
+``` bash
+ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password test@10.10.30.10
+```
+
+Na ongeveer 10 seconden op wazuh sudo tail -n 2 /var/ossec/logs/integrations.log (verwacht HTTP 201) en op soar sudo tail -n 3 /var/log/nginx/access.log (verwacht 10.10.40.20 … POST /api/v1/alerts … 201).
+
+## 6 Fase B: sluit poort 8000
+
+``` bash
+sudo bash ~/minisoar-v05/deploy/setup-https.sh --finish
+```
+
+Het script weigert zolang er geen alert van wazuh via HTTPS binnenkwam. Daarna luistert Uvicorn alleen nog lokaal en zijn de ufw-regels voor 8000 weg. Het oude adres http://10.10.40.30:8000 werkt bewust niet meer.
+
+## 7 Controleer
+
+``` bash
+sudo bash ~/minisoar-v05/deploy/appsec-check.sh
+```
+
+Waargenomen op 2 december 2026: 30 geslaagd, 0 mislukt, met onder meer een geldig certificaat met de lab-CA, curl-fout 60 zonder, HSTS, poort 8000 dicht en 111 van 150 snelle verzoeken met HTTP 429.
+
+## 8 Problemen oplossen
+
+| **Probleem**                                              | **Controle en aanpak**                                                                                                                                                                                     |
+|-----------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Temporary failure resolving bij het installeren van NGINX | pfSense heeft geen WAN-adres: Status → Interfaces → Renew. Het script stopt zonder iets te wijzigen en mag opnieuw.                                                                                        |
+| scp …/etc/minisoar/tls/ca.crt: No such file               | /etc/minisoar is niet leesbaar voor je gebruiker; eerst de kopie naar de thuismap uit stap 3.                                                                                                              |
+| Permission denied bij openssl of grep op wazuh            | /var/ossec is alleen leesbaar voor root en wazuh; gebruik sudo.                                                                                                                                            |
+| TLS-fout, niets verstuurd in integrations.log             | Vingerafdruk en bestandsnaam van /var/ossec/etc/minisoar-ca.pem controleren; de hook_url moet https://10.10.40.30 zijn, zonder poort.                                                                      |
+| Terugdraaien                                              | wazuh: ossec.conf.voor-https terugzetten en wazuh-manager herstarten. soar: de regel MINISOAR_BIND uit /etc/minisoar/minisoar.env verwijderen, minisoar herstarten en de ufw-regels voor 8000 terugzetten. |
+
+# 16 Persoonlijke accounts en hardening
+
+Dit deel vervangt het gedeelde admin-token door persoonlijke accounts met een rol, voegt het vier-ogenprincipe toe en filtert het management-netwerk beter: ufw op wazuh en een smallere LAN-regel in pfSense. Nodig: Mini-SOAR versie 0.5. De databank krijgt schemaversie 4 met de kolommen decided_by en ended_by.
+
+| **Recht**                                                       | **lezer** | **analist** | **admin**                      |
+|-----------------------------------------------------------------|-----------|-------------|--------------------------------|
+| Cases, alerts en acties lezen                                   | ja        | ja          | ja                             |
+| CTI opvragen bij AbuseIPDB                                      | nee       | ja          | ja                             |
+| Blokkering voorstellen, goedkeuren, weigeren, opheffen          | nee       | ja          | ja                             |
+| Een eigen voorstel goedkeuren (vier-ogenprincipe overschrijven) | nee       | nee         | ja, zichtbaar in de audittrail |
+
+Wie zelf een blokkering voorstelt, kan ze niet zelf goedkeuren; een andere analist of een admin moet dat doen. Voorstellen van het systeem bij hoog risico mag elke analist goedkeuren. Op soar staat per account alleen de naam, de rol en de SHA-256 van het token, in /etc/minisoar/accounts.json. Het gedeelde admin-token blijft als noodtoegang, maar werkt zodra er persoonlijke accounts zijn alleen nog op soar zelf.
+
+## 1 Werk soar bij naar versie 0.5
+
+Zoals in deel 15.1. Controleer daarna dat de juiste versie draait:
+
+``` bash
+sudo journalctl -u minisoar -n 5 --no-pager | grep "gestart"
+```
+
+De regel moet eindigen op 0 persoonlijke account(s). Ontbreekt dat, dan is de oude code gekopieerd: controleer op Windows Test-Path minisoar\deploy\manage-accounts.sh.
+
+## 2 Maak de accounts
+
+Op soar, één per persoon; voorbeeld met drie accounts:
+
+``` bash
+sudo bash ~/minisoar-v05/deploy/manage-accounts.sh add timo admin
+sudo bash ~/minisoar-v05/deploy/manage-accounts.sh add ben analist
+sudo bash ~/minisoar-v05/deploy/manage-accounts.sh add docent lezer
+sudo bash ~/minisoar-v05/deploy/manage-accounts.sh list
+```
+
+Na elke add volgt een controle met naam en rol, en dan het token in een kader. Het wordt niet opnieuw getoond: kopieer het naar een wachtwoordbeheerder en voer clear uit. Nooit via chat, e-mail of Git. Een verloren of gelekt token vervang je met rotate \<naam\>.
+
+## 3 Meld je aan
+
+Open https://10.10.40.30 en meld je aan met je persoonlijke token. Rechtsboven staat naam · rol. Een lezer ziet bij de acties alleen lezen en kan in een case geen blokkering voorstellen.
+
+## 4 Host-firewall op wazuh
+
+wazuh en soar zitten in hetzelfde subnet; hun verkeer gaat niet via pfSense. In PowerShell, in de map mini-soar-lab:
+
+``` bash
+scp minisoar\deploy\wazuh\setup-ufw-wazuh.sh <gebruiker>@10.10.40.20:~
+```
+
+Op wazuh:
+
+``` bash
+sudo bash ~/setup-ufw-wazuh.sh
+```
+
+Het script laat SSH en het dashboard alleen toe vanaf 10.10.40.10 en de agents (1514, 1515) alleen vanaf 10.10.30.0/24. Test vóór je ja typt in een nieuw venster SSH en https://10.10.40.20. Zonder bevestiging zet het script ufw na 5 minuten zelf weer uit. Controle: op soar geeft nc -zv -w 3 10.10.40.20 22 timed out, en op wazuh toont sudo /var/ossec/bin/agent_control -l de agent als Active.
+
+## 5 Smallere LAN-regel in pfSense
+
+Maak bij Firewall → Aliases een Network-alias LAB_SEGMENTS met 10.10.20.0/24 en 10.10.30.0/24. Voeg bij Firewall → Rules → LAN drie regels toe boven Default allow LAN to any rule, in deze volgorde van boven naar beneden, en klik Apply Changes:
+
+| **Actie**   | **Protocol**      | **Bron → bestemming**      | **Poort** | **Beschrijving**                     |
+|-------------|-------------------|----------------------------|-----------|--------------------------------------|
+| Pass        | TCP               | LAN subnets → LAB_SEGMENTS | 22        | Beheer: SSH naar attack en server    |
+| Pass        | ICMP echo request | LAN subnets → LAB_SEGMENTS | –         | Beheer: ping                         |
+| Block + log | Any               | LAN subnets → LAB_SEGMENTS | –         | Management niet naar de labsegmenten |
+
+Controle op soar, vóór en na de regels:
+
+``` bash
+nc -zv -w 3 10.10.30.10 80
+nc -zv -w 3 10.10.30.10 22
+```
+
+Poort 80 gaat van Connection refused (het pakket bereikt de server) naar timed out (pfSense laat het vallen). Poort 22 blijft open en internet blijft werken. De server draait geen webserver; een test met curl toont daarom geen verschil.
+
+## 6 Test het vier-ogenprincipe
+
+Op attack één sessie met drie foute wachtwoorden voor root: er komen cases voor 5760 en 2502 met risico middel. Meld je aan als een analist en stel een blokkering voor; bij de actie staat Eigen voorstel: wacht op een andere analist. Via de API, op soar, met het token van die analist:
+
+``` bash
+read -rsp "Token: " T; echo
+printf 'Authorization: Bearer %s\n' "$T" | curl -s --cacert ~/minisoar-lab-ca.crt -H @- \
+-X POST https://10.10.40.30/api/v1/actions/<ACTIE>/approve; echo
+unset T
+```
+
+Verwacht de melding Vier-ogenprincipe (HTTP 403). Keur daarna goed als admin: bij Beslist door staat de naam van de admin, en de audittrail toont wie voorstelde, goedkeurde en ophief. Waargenomen op 2 december 2026 bij actie \#7 (case \#15, middel 48): voorgesteld door ben, goedgekeurd door timo (admin), opgeheven door ben.
+
+## 7 Controleer
+
+Een lezer die via de API een voorstel probeert (zelfde opdracht met POST /api/v1/cases/\<CASE\>/propose) krijgt 403. Daarna:
+
+``` bash
+sudo bash ~/minisoar-v05/deploy/appsec-check.sh
+```
+
+Waargenomen op 2 december 2026: 32 geslaagd, 0 mislukt. Nieuw: het gedeelde admin-token en het Wazuh-token geven via het netwerk geen toegang meer. Van goedkeuring tot blokkering in pfSense duurde het bij drie acties minder dan 1 seconde.
+
+## 8 Controleer de back-up
+
+``` bash
+B=$(sudo sh -c 'ls -t /var/lib/minisoar/minisoar-backup-*.db' | head -n 1); echo "$B"
+sudo sqlite3 "$B" "PRAGMA integrity_check; SELECT count(*) FROM alerts; SELECT count(*) FROM actions;"
+```
+
+update.sh maakt die back-up vóór elke update. Waargenomen: ok, 38 alerts en 5 acties.
+
+## 9 Problemen oplossen
+
+| **Probleem**                                                       | **Controle en aanpak**                                                                                                                                                                                                             |
+|--------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| manage-accounts.sh: No such file                                   | De oude code staat op soar. Meestal is de zip in de map mini-soar-lab uitgepakt in plaats van in de root van de clone: dan ontstaat mini-soar-lab/mini-soar-lab. Verwijder die map, pak opnieuw uit in de root en kopieer opnieuw. |
+| Dashboard: Dit token wordt geweigerd                               | Het gedeelde admin-token werkt via het netwerk niet meer; gebruik je persoonlijke token.                                                                                                                                           |
+| Poort 80 blijft Connection refused na de LAN-regels                | Volgorde (boven Default allow), poort 22 in de SSH-regel (niet any) en de inhoud van LAB_SEGMENTS controleren; Apply Changes.                                                                                                      |
+| ls: Permission denied bij de back-up                               | /var/lib/minisoar is alleen leesbaar voor root; gebruik de opdracht uit stap 8.                                                                                                                                                    |
+| Na een herstart een nieuw voorstel door systeem voor een oude case | Bekende beperking: open cases met hoog risico worden bij het starten opnieuw gescoord. Weigeren.                                                                                                                                   |
+| Terugdraaien                                                       | ufw op wazuh: sudo ufw disable. pfSense: de drie regels uitschakelen. Accounts: /etc/minisoar/accounts.json verwijderen en minisoar herstarten.                                                                                    |
+
+## Beperkingen en mogelijke vervolgstappen
+
+Fase 1 tot 4 en de beveiliging uit deel 15 en 16 zijn in het lab getest. Bewust niet gebouwd: een wachtrij voor de Integrator (een alert gaat verloren als soar onbereikbaar is; in Wazuh zelf blijft hij bewaard), meldingen bij een nieuw voorstel en een tweede detectiescenario. Open cases met hoog risico krijgen na een herstart opnieuw een automatisch voorstel. De CA-sleutel staat op soar zelf, beperkt door name constraints. soar-blocklist moet na een herinstallatie van pfSense opnieuw geplaatst worden. Het volledige threat model en de testresultaten staan in de repository (docs/threat-model.md en TESTING.md).
 
 ## Bronnen voor installatie en configuratie
 
@@ -906,4 +1172,8 @@ Fase 1 tot 4 van de Mini-SOAR staan in deel 11 tot 14 en zijn in het lab getest.
 \[5\] Netplan: https://netplan.readthedocs.io/en/latest/netplan-yaml/  
 \[6\] Netgate Installer: https://docs.netgate.com/pfsense/en/latest/install/install-walkthrough.html  
 \[7\] Wazuh integration: https://documentation.wazuh.com/4.14/user-manual/reference/ossec-conf/integration.html  
-\[8\] AbuseIPDB APIv2: https://docs.abuseipdb.com/
+\[8\] AbuseIPDB APIv2: https://docs.abuseipdb.com/  
+\[9\] NGINX TLS: https://nginx.org/en/docs/http/ngx_http_ssl_module.html  
+\[10\] NGINX rate limiting: https://nginx.org/en/docs/http/ngx_http_limit_req_module.html  
+\[11\] Python ssl: https://docs.python.org/3/library/ssl.html  
+\[12\] Ubuntu ufw: https://documentation.ubuntu.com/server/how-to/security/firewalls/

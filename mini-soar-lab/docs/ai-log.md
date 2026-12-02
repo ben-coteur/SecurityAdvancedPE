@@ -22,7 +22,7 @@ Dit document beschrijft hoe AI gebruikt werd in het project: welke tools, waarvo
 | **Scripting en code** | de Mini-SOAR (FastAPI), het Integrator-script, `soar-blocklist` op pfSense, de installatiescripts, 55 unittests, `appsec-check.sh` |
 | **Debugging** | de LAN-regel met bestemming *Any*, het adresconflict op VMnet1, de inactieve `ssh.service`, de beschadigde heredoc na het plakken |
 | **Architectuur en ontwerp** | het stappenplan in vier fases, het risicomodel, de keuze voor SSH met een forced command, het threat model |
-| **Documentatie** | de installatiehandleiding v1.1–v1.4, deze GitHub-documentatie, de schema's |
+| **Documentatie** | de installatiehandleiding v1.1–v1.5, deze GitHub-documentatie, de schema's |
 | **Interpretatie van Wazuh-alerts** | welke regels (5760, 2502, 5763, 5710) bij welke poging horen, welke velden bruikbaar zijn (`data.srcip`, niet `rule.firedtimes`) |
 
 ## 3. Welke onderdelen door AI ondersteund werden
@@ -67,6 +67,7 @@ Dit document beschrijft hoe AI gebruikt werd in het project: welke tools, waarvo
 | 23/11 | Fase 4 | `response.py`, `soar-blocklist`, `setup-response.sh`, responsdeel van het dashboard, 21 extra tests | koos **SSH met pfctl** (geen REST-pakket), **15 minuten**, **hoog automatisch / middel op verzoek** | 55 tests OK; browsertest van de klikflow; labtest door het team: blokkering, opheffen en automatisch vervallen |
 | 23/11 | Handleiding | v1.3 (deel 13) en v1.4 (deel 14) | – | omgezet naar PDF en nagekeken |
 | 02/12 | GitHub | deze documentatie, `appsec-check.sh` | zelf gepusht naar de repository | grep op geheimen vóór elke zip |
+| 02/12 | Handleiding v1.5 en demoscript | deel 15 en 16 en de verbeterpunten uit de review in de handleiding; demoscript | na te lezen door het team | omgezet naar PDF en elke pagina nagekeken; Word-validatie geslaagd |
 | 02/12 | Persoonlijke accounts en hardening (versie 0.5) | `accounts.py`, vier-ogenprincipe, `manage-accounts.sh`, ufw-script voor wazuh, pfSense-regels, 12 unittests; dashboard getest tegen een nagebootste API voor de drie rollen | accounts aangemaakt, tokens zelf beheerd, pfSense-regels ingesteld en gecorrigeerd, alle stappen uitgevoerd | 32/32 in de AppSec-controle; vier-ogenprincipe via dashboard en API aangetoond |
 | 02/12 | HTTPS (versie 0.4) | `setup-https.sh`, NGINX-configuratie, Integrator met vastgepinde lab-CA, 7 unittests, uitbreiding van `appsec-check.sh` | WAN-storing van pfSense opgelost, CA gecontroleerd op vingerafdruk, alle stappen uitgevoerd | 30/30 in de AppSec-controle; de unittests testen de TLS-controle tegen een echte HTTPS-server |
 | 02/12 | Labtests en feedback | testinstructies L8–L16, verwerking van de resultaten; threat model, NIST CSF, playbook, onderbouwing van het risicomodel na de review | tests uitgevoerd; liet het project beoordelen door een tweede AI-sessie en koos de prioriteiten | resultaten uit het lab, niet uit de verwachting |

@@ -50,11 +50,26 @@ Een tweede beoordeling, van de handleiding v1.4 tegenover de beoordelingscheckli
 | CTI: welke gegevens en waarom; waarom reputatie niet volstaat; aparte test vermelden | **Klaar**: [cti.md](cti.md); screenshot van een publieke opvraging nog toe te voegen |
 | Voorbeeldconfiguratie zonder geheimen | **Klaar**: `minisoar/config/` |
 | Notificaties, tweede detectiescenario | alleen als er tijd over is |
-| Installatiehandleiding v1.5 met de verbeterpunten uit de review | gepland |
+| Installatiehandleiding v1.5 met de verbeterpunten uit de review | **Klaar**: zie de tabel hieronder |
 | Eindrapport, presentatie, demo-opname | na HTTPS |
+
+### Verbeterpunten aan de handleiding (v1.4 → v1.5)
+
+| Pagina in v1.4 | Verbeterpunt uit de review | In v1.5 |
+|---|---|---|
+| 1 | De inleiding zegt dat de handleiding stopt bij een SSH-case | inleiding beschrijft de volledige keten tot de goedgekeurde blokkering, met HTTPS en persoonlijke accounts; resultaat van 2 december en verwijzing naar de repository |
+| 2 | soar ontbreekt in de IP- en resourcestabel | soar toegevoegd in beide tabellen |
+| 3–4 | verschillende pfSense-versies en interfacetoewijzingen | 2.9.2 is de definitieve opstelling; de interfacetabel toont de definitieve toewijzing; de eerste opbouw staat er alleen nog als opmerking |
+| 7–8 | gebruikersnaam ben, later timo | overal `<gebruiker>`, met een uitleg in de inleiding |
+| 13 | opstartvolgorde zonder soar | pfSense, wazuh, soar, server, attack; afsluiten in omgekeerde volgorde; snapshots |
+| 14–18 | HTTP voor de Mini-SOAR | opmerking bij deel 11; deel 15 beschrijft de overgang naar HTTPS |
+| 19 | onderbouwing van de gewichten en de begrenzing tot 100 | twee alinea's: waarom 120 en toch 100, en waarop de drempels gebaseerd zijn |
+| 23 | beperkingen bijwerken | nieuwe sectie *Beperkingen en mogelijke vervolgstappen* |
+| algemeen | exacte softwareversies, verwijzing naar de repository | tabel *Gebruikte versies*; verwijzing naar de repository in de inleiding |
+| algemeen | screenshots | nog niet: worden gemaakt tijdens de demo-opname ([demo-script.md](demo-script.md)) |
 
 ## Volgende stappen
 
 1. De MITRE-id van 5763 (case #11) noteren.
 2. Optioneel: `requirements.lock` van soar toevoegen, zodat pip-audit de exacte versies controleert.
-3. Handleiding v1.5, eindrapport, presentatie en demo.
+3. Eindrapport, presentatie en demo-opname ([demo-script.md](demo-script.md)).

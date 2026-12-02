@@ -39,7 +39,7 @@ Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD 
 | Map | Inhoud |
 |---|---|
 | [`docs/`](docs/README.md) | alle documentatie, één document per onderwerp uit de feedback |
-| [`docs/installatiehandleiding/`](docs/installatiehandleiding/) | installatiehandleiding v1.4 (Word en Markdown) |
+| [`docs/installatiehandleiding/`](docs/installatiehandleiding/) | installatiehandleiding v1.5, deel 1–16 (Word en Markdown) |
 | [`minisoar/app/`](minisoar/app/) | Mini-SOAR (Python 3.12, FastAPI, SQLite) en dashboard |
 | [`minisoar/deploy/`](minisoar/deploy/) | installatie-, update-, respons- en AppSec-scripts, systemd-unit, risicoconfiguratie, pfSense-script |
 | [`minisoar/integrations/`](minisoar/integrations/) | Wazuh Integrator-script `custom-minisoar` |
