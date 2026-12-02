@@ -13,9 +13,10 @@ Elk scenario volgt dezelfde keten: **aanval → Wazuh-detectie → alertdata →
 | S1 | 3 foutieve SSH-wachtwoorden voor een gewone gebruiker | middel (38 en 40) | voorstel alleen door de analist, daarna goedkeuring | **Lab** 23/11/2026 |
 | S2 | Brute force op root (≥ 10 pogingen) | hoog (68) | automatisch voorstel, daarna goedkeuring | Unittest; Lab **open** |
 | S3 | False positive: beheerder typt een fout wachtwoord op wazuh | laag (18) | geen; management-adres is nooit blokkeerbaar | **Lab** (detectie) 23/11/2026; weigering via unittest |
-| S4 | Dubbele alert (zelfde alert-id opnieuw verstuurd) | – | geen nieuwe case, HTTP 200 *duplicate* | Unittest; Lab **open** |
+| S4 | Dubbele alert (zelfde alert-id opnieuw verstuurd) | – | geen nieuwe case, HTTP 200 *duplicate* | **Lab** 02/12/2026 |
 | S5 | Aanval vanaf een publiek IP | afhankelijk van de CTI | zoals S1/S2, maar buiten ATTACK nooit blokkeerbaar | CTI-koppeling **Lab** 23/11/2026; volledige keten alleen via unittest |
-| S6 | Testfixture via het Wazuh-token | – | geweigerd (HTTP 422) | Unittest en `appsec-check.sh`; lab 02/12/2026 |
+| S6 | Testfixture via het Wazuh-token | – | geweigerd (HTTP 422) | Unittest en `appsec-check.sh`; **Lab** 02/12/2026 |
+| S7 | SSH-pogingen met een niet-bestaande gebruiker | laag (18 → 23 → 28) | geen voorstel | **Lab** 02/12/2026 |
 
 ---
 
@@ -60,8 +61,9 @@ Elk scenario volgt dezelfde keten: **aanval → Wazuh-detectie → alertdata →
 |---|---|
 | Aanleiding | Dezelfde alert komt twee keer binnen, bv. door een nieuwe poging van de Integrator of een handmatige test. |
 | Verwerking | De sleutel `(origin, manager, alert-id)` bestaat al: HTTP 200, `"result":"duplicate"`. Er komt geen nieuwe rij bij, het volume stijgt niet, en er volgt geen nieuwe score of nieuw voorstel. |
-| Labtest | Op wazuh hetzelfde alertbestand twee keer doorsturen met `sudo -u wazuh /var/ossec/integrations/custom-minisoar <bestand> "$WTOKEN" http://10.10.40.30:8000/api/v1/alerts`. De tweede regel in `integrations.log` moet `HTTP 200 … "result":"duplicate"` tonen. |
-| Status | Unittest `test_exact_duplicate`; in het lab **open** |
+| Labtest | Op wazuh de laatste alert uit `/var/ossec/logs/alerts/alerts.json` naar een bestand schrijven en die twee keer doorsturen met `sudo -u wazuh /var/ossec/integrations/custom-minisoar <bestand> "$WTOKEN" http://10.10.40.30:8000/api/v1/alerts`. |
+| Waargenomen | De Integrator had alert `1796214117.47422` (regel 5710) al zelf doorgestuurd: HTTP 201, `alert_row_id` 16, case 8 met 3 alerts. Beide handmatige herhalingen gaven `HTTP 200 {"result":"duplicate","alert_row_id":16,"case_id":8}`: geen nieuwe rij, case 8 bleef op 3 alerts en score 28. |
+| Status | **Lab** 02/12/2026; unittest `test_exact_duplicate` |
 
 ## S5: Aanval vanaf een publiek IP
 
@@ -79,3 +81,16 @@ Elk scenario volgt dezelfde keten: **aanval → Wazuh-detectie → alertdata →
 | Aanleiding | Iemand stuurt een testbestand in alsof het een echte Wazuh-alert is. |
 | Verwerking | De marker `"minisoar_fixture": true` in combinatie met het Wazuh-token geeft HTTP 422. Niets wordt opgeslagen. |
 | Status | In het lab aangetoond op 02/12/2026 met `deploy/appsec-check.sh` (controle *Testfixture met Wazuh-token geweigerd*: 422, zie [appsec.md](appsec.md#resultaat-in-het-lab)) |
+
+## S7: Niet-bestaande gebruiker
+
+| Stap | Inhoud |
+|---|---|
+| Aanval | Vanaf attack: `ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password test@10.10.30.10`, met een fout wachtwoord. De gebruiker `test` bestaat niet op de server. |
+| Detectie | sshd logt `Failed password for invalid user test from 10.10.20.50`. Wazuh maakt regel **5710** (niveau 5, groep `sshd`), en niet 5760. |
+| Doorsturen | blok 1 (sshd ≥ 5); HTTP 201 |
+| CTI | niet van toepassing: privé-adres, 0 punten |
+| Risicoscore | 13 (ernst) + volume (0 → 5 → 10) + 0 (geen bevoorrecht account) + 5 (asset) = **18 → 23 → 28 laag**. Waargenomen in case 8: 23 bij 2 alerts, 28 bij 3 alerts. |
+| Respons | geen voorstel: risico laag |
+| Waarom dit belangrijk is | Raden naar gebruikersnamen komt in een eigen case terecht, los van mislukte wachtwoorden voor bestaande accounts (5760). Vanaf 5 pogingen stijgt het volume naar 20 punten (score 38, middel), en kan de analist een blokkering voorstellen. |
+| Status | **Lab** 02/12/2026 |
