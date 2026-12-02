@@ -79,4 +79,8 @@ if ! curl -sf "$URL/health" >/dev/null; then
 fi
 journalctl -u minisoar -n 20 --no-pager | grep "Mini-SOAR gestart" | tail -n 1
 echo
-echo "Klaar. Dashboard: http://$(hostname -I | awk '{print $1}'):8000/"
+if [ -f /etc/nginx/sites-enabled/minisoar ]; then
+  echo "Klaar. Dashboard: https://$(hostname -I | awk '{print $1}')/"
+else
+  echo "Klaar. Dashboard: http://$(hostname -I | awk '{print $1}'):8000/  (HTTPS: zie docs/https.md)"
+fi

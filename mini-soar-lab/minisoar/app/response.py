@@ -199,18 +199,27 @@ def maybe_auto_propose(conn: sqlite3.Connection, case_id: int, cfg: ResponseConf
 
 
 def approve(conn: sqlite3.Connection, action_id: int, blocker: Blocker | None, cfg: ResponseConfig,
-            by: str = "analist") -> dict[str, Any]:
+            by: str = "analist", role: str = "admin") -> dict[str, Any]:
+    """Goedkeuren en uitvoeren. Vier-ogenprincipe: wie een blokkering zelf voorstelde, mag ze
+    niet zelf goedkeuren, behalve een admin (dan staat dat in de audittrail). Voorstellen
+    van het systeem mag elke analist goedkeuren."""
     if not cfg.enabled or blocker is None:
         raise ResponseError("Respons is niet geconfigureerd (geen SSH-sleutel voor pfSense)", 503)
     action = _get(conn, action_id)
+    own = action["proposed_by"] == by and by != "systeem"
+    if own and role != "admin":
+        raise ResponseError("Vier-ogenprincipe: een eigen voorstel moet door een andere analist "
+                            "of een admin goedgekeurd worden", 403)
     ok, why = is_blockable(action["ip"], cfg)
     if not ok:
         raise ResponseError(f"IP niet (meer) blokkeerbaar: {why}", 422)
-    claimed = conn.execute("UPDATE actions SET status='bezig', decided_at=? WHERE id=? AND status='voorgesteld'",
-                           (_iso(_now()), action_id)).rowcount
+    claimed = conn.execute("UPDATE actions SET status='bezig', decided_at=?, decided_by=? "
+                           "WHERE id=? AND status='voorgesteld'",
+                           (_iso(_now()), by, action_id)).rowcount
     if not claimed:
         raise ResponseError(f"Actie heeft status {action['status']}, niet voorgesteld")
-    _event(conn, action_id, "goedgekeurd", f"door {by}")
+    _event(conn, action_id, "goedgekeurd",
+           f"door {by} ({role})" + ("; vier-ogenprincipe overschreven door admin" if own else ""))
     try:
         blocker.add(action["ip"])
     except ResponseError as exc:
@@ -229,18 +238,20 @@ def approve(conn: sqlite3.Connection, action_id: int, blocker: Blocker | None, c
 
 
 def reject(conn: sqlite3.Connection, action_id: int, by: str = "analist") -> dict[str, Any]:
-    n = conn.execute("UPDATE actions SET status='geweigerd', decided_at=?, ended_at=? "
-                     "WHERE id=? AND status='voorgesteld'", (_iso(_now()), _iso(_now()), action_id)).rowcount
+    n = conn.execute("UPDATE actions SET status='geweigerd', decided_at=?, ended_at=?, decided_by=?, ended_by=? "
+                     "WHERE id=? AND status='voorgesteld'",
+                     (_iso(_now()), _iso(_now()), by, by, action_id)).rowcount
     if not n:
         raise ResponseError(f"Actie heeft status {_get(conn, action_id)['status']}, niet voorgesteld")
     _event(conn, action_id, "geweigerd", f"door {by}")
     return _get(conn, action_id)
 
 
-def _end(conn: sqlite3.Connection, action: dict[str, Any], blocker: Blocker, status: str, detail: str) -> None:
+def _end(conn: sqlite3.Connection, action: dict[str, Any], blocker: Blocker, status: str, detail: str,
+         by: str = "systeem") -> None:
     blocker.delete(action["ip"])
-    conn.execute("UPDATE actions SET status=?, ended_at=? WHERE id=? AND status='actief'",
-                 (status, _iso(_now()), action["id"]))
+    conn.execute("UPDATE actions SET status=?, ended_at=?, ended_by=? WHERE id=? AND status='actief'",
+                 (status, _iso(_now()), by, action["id"]))
     _event(conn, action["id"], status, detail)
     log.info("Blokkering %s: %s (actie %s)", status, action["ip"], action["id"])
 
@@ -252,7 +263,7 @@ def release(conn: sqlite3.Connection, action_id: int, blocker: Blocker | None, c
     action = _get(conn, action_id)
     if action["status"] != "actief":
         raise ResponseError(f"Actie heeft status {action['status']}, niet actief")
-    _end(conn, action, blocker, "opgeheven", f"vroegtijdig opgeheven door {by}")
+    _end(conn, action, blocker, "opgeheven", f"vroegtijdig opgeheven door {by}", by=by)
     return _get(conn, action_id)
 
 

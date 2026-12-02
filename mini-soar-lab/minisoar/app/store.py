@@ -18,7 +18,7 @@ from typing import Any
 
 from models import WazuhAlert
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cases (
@@ -100,7 +100,9 @@ CREATE TABLE IF NOT EXISTS actions (
     activated_at     TEXT,
     expires_at       TEXT,
     ended_at         TEXT,
-    last_error       TEXT
+    last_error       TEXT,
+    decided_by       TEXT,
+    ended_by         TEXT
 );
 -- Per IP hoogstens één open actie (voorgesteld, bezig of actief).
 CREATE UNIQUE INDEX IF NOT EXISTS ux_actions_open_ip ON actions (ip)
@@ -123,6 +125,11 @@ CASE_RISK_COLUMNS = {
     "risk_level": "TEXT",
     "risk_breakdown": "TEXT",
     "risk_updated_at": "TEXT",
+}
+# Versie 4: wie een actie goedkeurde/weigerde en wie ze ophief (persoonlijke accounts).
+ACTION_ACTOR_COLUMNS = {
+    "decided_by": "TEXT",
+    "ended_by": "TEXT",
 }
 
 
@@ -153,6 +160,11 @@ def init_db(path: str) -> None:
             if col not in existing:
                 # Kolomnaam en type komen uit de vaste lijst CASE_RISK_COLUMNS, nooit uit invoer.
                 conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {typ}")  # nosec B608
+        existing_actions = {r[1] for r in conn.execute("PRAGMA table_info(actions)")}
+        for col, typ in ACTION_ACTOR_COLUMNS.items():
+            if col not in existing_actions:
+                # Kolomnaam en type komen uit de vaste lijst ACTION_ACTOR_COLUMNS, nooit uit invoer.
+                conn.execute(f"ALTER TABLE actions ADD COLUMN {col} {typ}")  # nosec B608
         conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")  # nosec B608 - vaste integer
     finally:
         conn.close()

@@ -2,7 +2,7 @@
 
 Er zijn drie soorten tests:
 
-1. **Unittests** (63, automatisch) op de logica: validatie, deduplicatie, risicomodel, CTI, respons, pfSense-script.
+1. **Unittests** (75, automatisch) op de logica: validatie, deduplicatie, risicomodel, CTI, respons, pfSense-script.
 2. **AppSec-controles** (`deploy/appsec-check.sh`) op de draaiende dienst: authenticatie, autorisatie, inputvalidatie, headers.
 3. **Labtests**: de echte keten met de VM's, met datum en waarneming.
 
@@ -15,7 +15,7 @@ cd minisoar
 /opt/minisoar/venv/bin/python -m unittest discover -s tests -v
 ```
 
-Laatste uitvoering bij het opstellen van deze documentatie: **63 tests, OK** (02/12/2026).
+Laatste uitvoering bij het opstellen van deze documentatie: **75 tests, OK** (02/12/2026).
 
 | Feedbackpunt | Tests |
 |---|---|
@@ -31,6 +31,7 @@ Laatste uitvoering bij het opstellen van deze documentatie: **63 tests, OK** (02
 | Foutafhandeling bij de respons | `test_failed_block_marked_and_new_proposal_possible`, `test_expiry_failure_retries_next_tick`, `test_tick_restores_after_table_reload`, `test_disabled_response_refuses_approve`, `test_error_reply_raises`, `test_ssh_connection_error_is_unreachable` |
 | pfSense-script | `test_allowed`, `test_refused` (injectie, management-IP, gateway, broadcast, jokertekens), `test_command_line_is_strict` |
 | Migratie van de database | `test_migration_from_v1_database` |
+| Persoonlijke accounts en vier-ogenprincipe (deel 16) | `test_token_identifies_person_and_role`, `test_role_permissions`, `test_shared_token_only_local_once_accounts_exist`, `test_invalid_files_refused`, `test_missing_file_means_no_accounts`, `test_analyst_cannot_approve_own_proposal`, `test_other_analyst_approves_and_is_recorded`, `test_admin_override_is_visible_in_audit`, `test_system_proposal_any_analyst`, `test_reject_records_person`, `test_release_records_person`, `test_v3_database_gets_actor_columns` |
 | HTTPS en Integrator (deel 15) | `test_lab_ca_accepted`, `test_other_ca_refused`, `test_hostname_mismatch_refused`, `test_name_constraints_block_foreign_address`, `test_other_scheme_refused`, `test_non_object_json_refused`, `test_docs_disabled_by_default` |
 
 ## 2. AppSec-controles op de draaiende dienst
@@ -69,9 +70,16 @@ Het script stuurt alleen verzoeken die geweigerd moeten worden of alleen lezen. 
 | L14 | Blokkering voorstellen voor een management-IP (case 2502 vanaf 10.10.40.10) | geweigerd: *beschermd adres* | 3 foutieve wachtwoorden vanaf Windows naar wazuh: case #12 (5760, **middel 38**) en #13 (2502, **middel 40**). *Blokkering voorstellen* bij #13: *Geen voorstel mogelijk: beschermd adres (management of pfSense)* | 02/12/2026 |
 | L15 | Mini-SOAR herstarten tijdens een actieve blokkering | actie blijft *Actief*, IP blijft in de tabel, verkeer blijft geblokkeerd | zoals verwacht: na `systemctl restart minisoar` nog *Actief*, IP in SOAR_BLOCKLIST, ping geblokkeerd; daarna opgeheven | 02/12/2026 |
 | L16 | pfSense gepauzeerd tijdens een goedkeuring | status *Mislukt* met foutmelding, geen *Actief*, IP niet in de tabel | actie #4: **Mislukt**, `ssh: connect to host 10.10.40.1 port 22: Connection timed out`; na het hervatten stond 10.10.20.50 **niet** in SOAR_BLOCKLIST. De melding begon met *pfSense weigerde de opdracht*, wat misleidend is: aangepast naar *pfSense niet bereikbaar* (zie onder) | 02/12/2026 |
-| L17 | Alert via HTTPS na deel 15 ([https.md](https.md), stap 5) | `HTTP 201` in `integrations.log`; `POST /api/v1/alerts … 201` van 10.10.40.20 in de access-log van NGINX | *open* | |
-| L18 | `setup-https.sh --finish` | poort 8000 van buitenaf dicht, HTTPS werkt | *open* | |
-| L19 | `appsec-check.sh` na deel 15 | 30 geslaagd, 0 mislukt | *open* | |
+| L17 | Alert via HTTPS na deel 15 ([https.md](https.md), stap 5) | `HTTP 201` in `integrations.log`; `POST /api/v1/alerts … 201` van 10.10.40.20 in de access-log van NGINX | 2× regel 5710 met `HTTP 201` (case #14, laag 23); `setup-https.sh --finish` vond beide in de access-log van NGINX | 02/12/2026 |
+| L18 | `setup-https.sh --finish` | poort 8000 van buitenaf dicht, HTTPS werkt | Uvicorn op 127.0.0.1, ufw-regels voor 8000 verwijderd, `http://10.10.40.30:8000` niet meer bereikbaar, HTTPS werkt | 02/12/2026 |
+| L19 | `appsec-check.sh` na deel 15 | 30 geslaagd, 0 mislukt | **30 geslaagd, 0 mislukt**; rate limiting: 111 van 150 snelle verzoeken kregen 429 ([uitvoer](appsec.md#resultaat-na-https-versie-04)) | 02/12/2026 |
+| L20 | Persoonlijke accounts aanmaken ([accounts-en-hardening.md](accounts-en-hardening.md), stap 2–3) | controle toont naam en rol; dashboard toont *naam · rol*; lezer ziet geen knoppen | *open* | |
+| L21 | ufw op wazuh (stap 4) | SSH en dashboard vanaf Windows werken; soar → wazuh:22 *timed out*; agent blijft actief | *open* | |
+| L22 | Smallere LAN-regel in pfSense (stap 5) | soar → server HTTP `000`, ping werkt, internet werkt | *open* | |
+| L23 | Vier-ogenprincipe (stap 6) | eigen voorstel van ben: 403; goedgekeurd door timo, *Beslist door timo* in het dashboard | *open* | |
+| L24 | Lezer probeert een voorstel via de API (stap 7) | 403 | *open* | |
+| L25 | `appsec-check.sh` na deel 16 (stap 8) | 32 geslaagd, 0 mislukt | *open* | |
+| L26 | Back-up van de databank controleren (stap 9) | `ok` en de aantallen van vóór de update | *open* | |
 
 ### Verbetering na L16
 

@@ -88,7 +88,7 @@ echo
 echo "============================================================"
 echo " Mini-SOAR draait."
 echo " Dashboard:  http://$IP:8000/"
-echo " API-docs:   http://$IP:8000/docs"
+echo " HTTPS:      daarna deploy/setup-https.sh (docs/https.md)"
 echo " Admin-token om aan te melden (alleen voor deze demo tonen):"
 echo "   $ADM"
 echo "============================================================"

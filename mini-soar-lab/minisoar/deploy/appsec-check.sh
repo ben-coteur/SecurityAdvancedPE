@@ -2,7 +2,8 @@
 # Mini-SOAR: AppSec-controles op de draaiende dienst (authenticatie, autorisatie,
 # inputvalidatie, scheiding van testdata en beveiligingsheaders).
 # Gebruik op soar:  sudo bash deploy/appsec-check.sh
-# Met HTTPS (deel 15) komen er controles op TLS, HSTS, poort 8000 en rate limiting bij.
+# Met HTTPS (deel 15) komen er controles op TLS, HSTS, poort 8000 en rate limiting bij;
+# met persoonlijke accounts (deel 16) nog twee op het gedeelde admin-token en het Wazuh-token.
 # Alle verzoeken worden geweigerd of zijn alleen-lezen: het script slaat niets op.
 set -uo pipefail
 
@@ -83,6 +84,11 @@ if [ -f /etc/nginx/sites-enabled/minisoar ] && [ -f "$CA" ]; then
   check "HTTPS zonder de lab-CA: geweigerd (curl 60)"  60 "$rc"
   check "HSTS-header aanwezig"                         1 "$(curl -s -D - -o /dev/null --cacert "$CA" "$HU/" | grep -ci '^strict-transport-security:')"
   check "API via HTTPS zonder token"                   401 "$(code --cacert "$CA" "$HU/api/v1/cases")"
+  # Versie 0.5: met persoonlijke accounts is het gedeelde admin-token alleen nog noodtoegang op soar zelf.
+  if [ -s /etc/minisoar/accounts.json ] && grep -q '"naam"' /etc/minisoar/accounts.json; then
+    check "Gedeeld admin-token via het netwerk geweigerd" 401 "$(code --cacert "$CA" -H "Authorization: Bearer $ADM" "$HU/api/v1/cases")"
+    check "Wazuh-token geeft geen leesrechten via HTTPS"   401 "$(code --cacert "$CA" -H "Authorization: Bearer $WAZ" "$HU/api/v1/whoami")"
+  fi
   check "Body groter dan 64 KiB via NGINX"             413 "$(head -c 70000 /dev/zero | tr '\0' 'a' | code --cacert "$CA" -X POST -H 'Content-Type: application/json' --data-binary @- "$HU/api/v1/alerts")"
   if grep -q '^MINISOAR_BIND=127.0.0.1' "$ENV_FILE"; then
     check "Poort 8000 niet bereikbaar op $SOAR_IP"     000 "$(code --connect-timeout 3 "http://$SOAR_IP:8000/health")"

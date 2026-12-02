@@ -10,7 +10,7 @@ De Wazuh Integrator (`wazuh-integratord`) leest elke nieuwe alert en vergelijkt 
 <ossec_config>
   <integration>
     <name>custom-minisoar</name>
-    <hook_url>http://10.10.40.30:8000/api/v1/alerts</hook_url>
+    <hook_url>https://10.10.40.30/api/v1/alerts</hook_url>
     <api_key>WAZUH_TOKEN</api_key>
     <group>sshd</group>
     <level>5</level>
@@ -21,7 +21,7 @@ De Wazuh Integrator (`wazuh-integratord`) leest elke nieuwe alert en vergelijkt 
 <ossec_config>
   <integration>
     <name>custom-minisoar</name>
-    <hook_url>http://10.10.40.30:8000/api/v1/alerts</hook_url>
+    <hook_url>https://10.10.40.30/api/v1/alerts</hook_url>
     <api_key>WAZUH_TOKEN</api_key>
     <rule_id>2502</rule_id>
     <alert_format>json</alert_format>
@@ -36,6 +36,8 @@ De Wazuh Integrator (`wazuh-integratord`) leest elke nieuwe alert en vergelijkt 
 
 `WAZUH_TOKEN` is `MINISOAR_WAZUH_TOKEN` uit `/etc/minisoar/minisoar.env` op soar. Het staat niet in deze repository.
 
+Sinds versie 0.4 (deel 15, [https.md](https.md)) is de `hook_url` **https://** zonder poort; tot dan was het `http://10.10.40.30:8000/api/v1/alerts`.
+
 De Wazuh-documentatie beschrijft niet hoe meerdere filters in één blok gecombineerd worden. Daarom heeft regel 2502 een eigen blok. Dat beide blokken werken, is op 23 november 2026 in het lab bevestigd: `integrations.log` toonde zowel `rule=5760` als `rule=2502` met HTTP 201.
 
 ## 2. Het integratiescript (`/var/ossec/integrations/custom-minisoar`)
@@ -47,9 +49,10 @@ De Wazuh-documentatie beschrijft niet hoe meerdere filters in één blok gecombi
 | Taal | Python 3, alleen de standaardbibliotheek |
 | Aanroep door Wazuh | `custom-minisoar <alertbestand> <api_key> <hook_url>` |
 | Verzoek | `POST`, `Content-Type: application/json`, `Authorization: Bearer <api_key>`, time-out 5 s |
+| TLS | bij `https://` altijd certificaat- en IP-controle, minimaal TLS 1.2; bestaat `/var/ossec/etc/minisoar-ca.pem` (`root:wazuh`, `0640`), dan wordt **alleen** die lab-CA vertrouwd. Geen terugval naar HTTP. |
 | Inhoud | de volledige alert-JSON, ongewijzigd |
 | Log | `/var/ossec/logs/integrations.log`: alert-id, regel, niveau, HTTP-status en antwoord. Het token wordt nooit gelogd. |
-| Exitcodes | 0 = verstuurd; 1 = HTTP-fout of Mini-SOAR onbereikbaar; 2 = verkeerde aanroep |
+| Exitcodes | 0 = verstuurd; 1 = HTTP-fout, TLS-fout (`TLS-fout, niets verstuurd`), Mini-SOAR onbereikbaar of ongeldig alertbestand; 2 = verkeerde aanroep |
 
 Voorbeeld uit het lab (23/11/2026):
 

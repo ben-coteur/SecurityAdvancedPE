@@ -30,7 +30,7 @@ De meeste maatregelen bestonden al voor deze analyse (zie [appsec.md](appsec.md)
 |---|---|---|
 | Externe aanvaller | ATTACK (10.10.20.50) | SSH-verkeer naar de server, en daarmee **de inhoud van logregels**, zoals de gebruikersnaam |
 | Gecompromitteerde server | SERVERS (10.10.30.10) | alles wat de agent naar Wazuh stuurt |
-| Aanvaller of insider op het management-netwerk | 10.10.40.0/24 | verkeer afluisteren, rechtstreeks verzoeken naar poort 8000 sturen |
+| Aanvaller of insider op het management-netwerk | 10.10.40.0/24 | verkeer afluisteren, rechtstreeks verzoeken naar de Mini-SOAR sturen |
 | Externe dienst | AbuseIPDB op internet | het antwoord op een CTI-opvraging |
 | Het team zelf | GitHub, chats, screenshots | per ongeluk geheimen publiceren |
 
@@ -60,7 +60,8 @@ flowchart LR
             integ(("Integrator<br/>custom-minisoar"))
         end
         subgraph H2["host soar · gebruiker minisoar, systemd-sandbox"]
-            api(("Mini-SOAR API<br/>+ dashboard"))
+            nginx(("NGINX :443<br/>TLS, rate limiting"))
+            api(("Mini-SOAR API<br/>+ dashboard<br/>127.0.0.1:8000"))
             worker(("respons-<br/>worker"))
             db[("SQLite<br/>alerts, cases,<br/>actions, audit")]
             env[("minisoar.env<br/>tokens, sleutels")]
@@ -80,8 +81,9 @@ flowchart LR
     sshd -- "F2 · TCP 1514<br/>versleuteld met agentsleutel" --> mgr
     mgr --> alerts
     mgr -- "F3 · lokaal JSON-bestand" --> integ
-    integ -- "F4 · HTTP 8000<br/>Bearer Wazuh-token<br/>onversleuteld" --> api
-    analist -- "F5 · HTTP 8000<br/>Bearer admin-token<br/>onversleuteld" --> api
+    integ -- "F4 · HTTPS 443<br/>Bearer Wazuh-token<br/>alleen lab-CA vertrouwd" --> nginx
+    analist -- "F5 · HTTPS 443<br/>Bearer admin-token" --> nginx
+    nginx -- "lokaal HTTP" --> api
     api <--> db
     env -.-> api
     api -- "F6 · HTTPS 443<br/>API-sleutel, alleen publieke IP's" --> abuse
@@ -104,8 +106,8 @@ Notatie: rechthoek = externe entiteit, cirkel = proces, cilinder = gegevensopsla
 |---|---|---|---|
 | F1 | TB1 → TB2 | SSH, geen authenticatie (het is de aanval) | De aanvaller bepaalt een deel van de logregel, bv. de gebruikersnaam. Die tekst reist mee tot in het dashboard. |
 | F2 | TB2 → TB3 | Wazuh-agentprotocol, AES met een sleutel per agent | Een gecompromitteerde server kan willekeurige logregels sturen. |
-| F4 | binnen TB3, host → host | HTTP, Bearer-token | Onversleuteld; zelfde subnet, dus niet gefilterd door pfSense. |
-| F5 | binnen TB3, host → host | HTTP, Bearer-token | Onversleuteld; het admin-token geeft het recht om blokkeringen goed te keuren. |
+| F4 | binnen TB3, host → host | HTTPS (TLS 1.2/1.3), Bearer-token; de Integrator vertrouwt alleen de lab-CA | Zelfde subnet, dus niet gefilterd door pfSense. Tot versie 0.3: HTTP naar poort 8000, onversleuteld. |
+| F5 | binnen TB3, host → host | HTTPS, Bearer-token; Windows vertrouwt de lab-CA | Het admin-token geeft het recht om blokkeringen goed te keuren. Tot versie 0.3 onversleuteld. |
 | F6 | TB3 → TB5 | HTTPS, API-sleutel | Gegevens verlaten het lab; het antwoord komt van buiten. |
 | F7 | TB3 → TB4 | SSH, publieke sleutel | De enige weg van de Mini-SOAR naar de firewall. |
 
@@ -117,7 +119,7 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 
 | # | Element | Bedreiging | Bestaande maatregel | Bewijs | Restrisico |
 |---|---|---|---|---|---|
-| S-1 | F4, API | Iemand stuurt valse alerts rechtstreeks naar de API, zogezegd van Wazuh. | Wazuh-token van 64 hex-tekens, vergeleken in constante tijd; ufw laat poort 8000 alleen toe vanaf 10.10.40.20 en 10.10.40.10. | L13 (zonder of met fout token: 401) | **M**: het token gaat onversleuteld over het netwerk (zie I-1). |
+| S-1 | F4, API | Iemand stuurt valse alerts rechtstreeks naar de API, zogezegd van Wazuh. | Wazuh-token van 64 hex-tekens, vergeleken in constante tijd; ufw laat 443 alleen toe vanaf 10.10.40.20 en 10.10.40.10; Uvicorn alleen op 127.0.0.1; het token gaat versleuteld over het netwerk. | L13, L19 (zonder of met fout token: 401; poort 8000 dicht) | **L** |
 | S-2 | F1 → F2 | De aanvaller verstopt een vals bron-IP in een logregel, bv. in de gebruikersnaam, zodat Wazuh een ander IP als bron ziet. Doel: een onschuldige host laten blokkeren. | Blokkeren kan alleen binnen 10.10.20.0/24; management en de gateways zijn beschermd; elke blokkering vraagt menselijke goedkeuring, en de analist ziet de ruwe logregel in het casedetail. | L14 (management-IP geweigerd); unittest `test_management_ip_never_blockable` | **L**: binnen ATTACK kan hij in theorie een andere ATTACK-host laten verdenken. Niet apart getest. |
 | S-3 | F2 | Een gecompromitteerde server stuurt verzonnen logregels naar Wazuh. | zelfde als S-2: de schade beperkt zich tot een voorstel, en alleen voor ATTACK-adressen | L14 | **L** |
 | S-4 | F7 | Iemand doet zich voor als pfSense (man-in-the-middle) en vangt de opdrachten op. | `StrictHostKeyChecking=yes` met een vastgepinde hostsleutel in `pfsense_known_hosts` | `setup-response.sh` (keyscan bij installatie) | **L** |
@@ -128,7 +130,7 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 
 | # | Element | Bedreiging | Bestaande maatregel | Bewijs | Restrisico |
 |---|---|---|---|---|---|
-| T-1 | F4, F5 | Een alert of een goedkeuring wordt onderweg gewijzigd. | geen: HTTP zonder TLS | – | **M**: alleen haalbaar voor wie al op het management-netwerk zit. Oplossing: HTTPS. |
+| T-1 | F4, F5 | Een alert of een goedkeuring wordt onderweg gewijzigd. | TLS met certificaatcontrole; de Integrator weigert elk ander certificaat en valt niet terug op HTTP | L17, L19; unittests `test_other_ca_refused`, `test_hostname_mismatch_refused` | **L** |
 | T-2 | API → SQLite | SQL-injectie via alertvelden of padparameters | Pydantic-schema met strikte patronen; alleen geparametriseerde query's; integer-padparameters | L13 (alert-id met SQL-tekens, case-id als tekst: 422) | **L** |
 | T-3 | SQLite | Cases, scores of de audittrail worden achteraf aangepast. | Databank alleen schrijfbaar door de dienstgebruiker; systemd `ProtectSystem=strict`; ruwe alert met SHA-256 bewaard | unittests (opslag) | **L**: root op soar kan alles wijzigen; de audittrail is niet ondertekend of extern bewaard. |
 | T-4 | code op soar | De dienst wijzigt zijn eigen code of configuratie na een compromittering. | code in `/opt/minisoar/app` is van root; de dienst draait als `minisoar` | `minisoar.service` | **L** |
@@ -147,17 +149,17 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 
 | # | Element | Bedreiging | Bestaande maatregel | Bewijs | Restrisico |
 |---|---|---|---|---|---|
-| I-1 | F4, F5 | Tokens worden afgeluisterd op het management-netwerk. | geen versleuteling; wel bronbeperking met ufw | – | **H** (impact): met het admin-token kan je blokkeringen goedkeuren. Oplossing: HTTPS via NGINX met een eigen CA (prioriteit 1). |
+| I-1 | F4, F5 | Tokens worden afgeluisterd op het management-netwerk. | HTTPS via NGINX met een eigen lab-CA; HSTS; poort 8000 van buitenaf dicht ([https.md](https.md)) | L17–L19 (30/30) | **L**: tot versie 0.3 **hoog**. Wat overblijft: de CA-sleutel staat op soar zelf, beperkt door name constraints. |
 | I-2 | Git, logs, screenshots | Geheimen komen in de repository of in een chat terecht. | `.gitignore` voor `*.env`, `*.db`, sleutels; tokens worden nooit gelogd; voorbeeldconfiguratie zonder geheimen | grep op de repository bij elke oplevering | **L**: Gitleaks scant bij elke push de volledige historiek (GitHub Actions). |
 | I-3 | browser | Het admin-token lekt via een XSS-aanval. | token alleen in `sessionStorage`; geen HTML-injectie mogelijk (T-6); CSP | L13 | **L** |
 | I-4 | F6 | Interne adressen of testdata gaan naar AbuseIPDB. | alleen publieke IP's; testfixtures krijgen nooit CTI | L13 (privé-IP: 400), [cti.md](cti.md) | **L** |
-| I-5 | `/docs` | De Swagger-pagina toont de structuur van de API. | geen gegevens zonder token | – | **L**: uitschakelen bij de overgang naar HTTPS. |
+| I-5 | `/docs` | De Swagger-pagina toont de structuur van de API. | `/docs`, `/redoc` en `/openapi.json` uitgeschakeld | L19 (404); unittest `test_docs_disabled_by_default` | **L** |
 
 ### Denial of service: de dienst onbruikbaar maken
 
 | # | Element | Bedreiging | Bestaande maatregel | Bewijs | Restrisico |
 |---|---|---|---|---|---|
-| D-1 | API | De alert-API wordt overspoeld. | authenticatie vóór de verwerking; body maximaal 64 KiB; ufw-bronbeperking | L13 (413) | **M**: geen rate limiting; wie het token heeft, kan veel verzoeken sturen. Oplossing: `limit_req` in NGINX. |
+| D-1 | API | De alert-API wordt overspoeld. | rate limiting per bron-IP in NGINX (HTTP 429); body maximaal 64 KiB in NGINX én in de applicatie; authenticatie vóór de verwerking; ufw-bronbeperking | L13, L19 (111 van 150 snelle verzoeken: 429) | **L** |
 | D-2 | keten | Een alertstorm maakt duizenden cases of verbruikt het CTI-quotum. | deduplicatie; cases gegroepeerd per bron binnen 600 s; CTI-cache van 24 uur, op de achtergrond | L8; S2 (16 alerts → 3 cases) | **L** |
 | D-3 | F4 | De Mini-SOAR valt weg. | Wazuh werkt gewoon door; de Integrator logt de fout | L10 | **M**: de alert komt niet meer in de Mini-SOAR (geen wachtrij). |
 | D-4 | respons | De respons zelf wordt het wapen: een aanvaller laat een legitieme host blokkeren. | menselijke goedkeuring; alleen ATTACK-adressen; management beschermd; maximaal 15 minuten | L6, L14 | **L** |
@@ -177,11 +179,12 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 
 | Restrisico | Bedreigingen | Niveau | Aanpak |
 |---|---|---|---|
-| Tokens en goedkeuringen gaan onversleuteld over het netwerk | I-1, T-1, S-1 | **Hoog** | HTTPS via NGINX met een eigen CA; Uvicorn alleen nog op 127.0.0.1 (prioriteit 1) |
+| ~~Tokens en goedkeuringen gaan onversleuteld over het netwerk~~ | I-1, T-1, S-1 | ~~Hoog~~ → **opgelost** | HTTPS via NGINX met een eigen CA, Uvicorn alleen op 127.0.0.1 (versie 0.4, 02/12/2026) |
 | Eén gedeeld admin-token | S-5, R-1 | Middel | tokens per analist met een rol, naam in de audittrail (prioriteit 2) |
-| Geen rate limiting | D-1 | Middel | `limit_req` in NGINX, samen met HTTPS |
+| ~~Geen rate limiting~~ | D-1 | ~~Middel~~ → **opgelost** | `limit_req` in NGINX (versie 0.4) |
+| CA-sleutel op dezelfde host als de dienst | I-1 | Laag | name constraints beperken de CA tot het lab; in productie een offline CA |
 | Alerts gaan verloren als de Mini-SOAR wegvalt | D-3 | Middel | aanvaarde beperking voor het lab; verbetering: wachtrij of herinlezen uit `alerts.json` |
 | Management-hosts in één subnet, niet gefilterd door pfSense | S-1, D-1 | Middel | strikte ufw-regels op wazuh en soar; LAN-regel op pfSense versmallen (prioriteit 2) |
 | Audittrail niet extern bewaard | T-3 | Laag | export naar de syslog of naar Wazuh |
 
-Alle andere bedreigingen zijn met de bestaande maatregelen teruggebracht tot **laag**. De belangrijkste ontwerpkeuze daarbij is dat de Mini-SOAR **nooit zelfstandig** blokkeert, en dat ze **alleen ATTACK-adressen** kan blokkeren. Zelfs een volledig misleide Mini-SOAR kan dus hooguit een voorstel doen voor een host in het aanvalsnetwerk, voor maximaal 15 minuten.
+Na versie 0.4 is er **geen hoog restrisico** meer. Alle andere bedreigingen zijn met de bestaande maatregelen teruggebracht tot **laag**. De belangrijkste ontwerpkeuze daarbij is dat de Mini-SOAR **nooit zelfstandig** blokkeert, en dat ze **alleen ATTACK-adressen** kan blokkeren. Zelfs een volledig misleide Mini-SOAR kan dus hooguit een voorstel doen voor een host in het aanvalsnetwerk, voor maximaal 15 minuten.

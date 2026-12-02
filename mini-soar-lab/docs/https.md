@@ -2,6 +2,8 @@
 
 Tot versie 0.3 gingen de tokens en de goedkeuringen onversleuteld over HTTP naar poort 8000. Dat was het enige **hoge** restrisico in het [threat model](threat-model.md#6-samenvatting-van-de-restrisicos) (I-1, T-1, S-1). Vanaf versie 0.4 staat NGINX met TLS voor de Mini-SOAR, en is Uvicorn alleen nog lokaal bereikbaar.
 
+**Status:** in het lab uitgevoerd op 02/12/2026. Alerts komen via HTTPS binnen (L17), poort 8000 is dicht (L18), en de AppSec-controle geeft 30/30 (L19).
+
 ## Ontwerp
 
 ```mermaid
@@ -60,9 +62,13 @@ sudo bash ~/minisoar-v04/deploy/setup-https.sh
 Het script toont onderaan twee **vingerafdrukken** van de lab-CA. Laat dat venster open; je hebt ze nodig in stap 3 en 4.
 
 ### 3. Windows: de lab-CA vertrouwen
-In PowerShell (geen beheerder nodig: de CA komt alleen in **jouw** gebruikersprofiel):
+Eerst op **soar** een kopie van het CA-certificaat in je thuismap zetten. `/etc/minisoar` is niet leesbaar voor gewone gebruikers, en dat is bewust: daar staat ook `minisoar.env`. Het CA-certificaat zelf is niet geheim.
+```bash
+sudo install -m 644 -o "$USER" -g "$USER" /etc/minisoar/tls/ca.crt ~/minisoar-lab-ca.crt
+```
+Dan in PowerShell (geen beheerder nodig: de CA komt alleen in **jouw** gebruikersprofiel):
 ```powershell
-scp ben@10.10.40.30:/etc/minisoar/tls/ca.crt $HOME\Downloads\minisoar-lab-ca.crt
+scp ben@10.10.40.30:minisoar-lab-ca.crt $HOME\Downloads\minisoar-lab-ca.crt
 certutil -user -addstore Root $HOME\Downloads\minisoar-lab-ca.crt
 ```
 Windows toont een beveiligingswaarschuwing met een **vingerafdruk (sha1)**. Vergelijk die met de SHA-1 uit stap 2. Alleen als ze gelijk zijn: **Ja**.
@@ -78,7 +84,7 @@ scp minisoar\integrations\custom-minisoar timo@10.10.40.20:/tmp/
 Op **wazuh**:
 ```bash
 sudo install -o root -g wazuh -m 640 /tmp/minisoar-lab-ca.crt /var/ossec/etc/minisoar-ca.pem
-openssl x509 -in /var/ossec/etc/minisoar-ca.pem -noout -fingerprint -sha256
+sudo openssl x509 -in /var/ossec/etc/minisoar-ca.pem -noout -fingerprint -sha256
 sudo install -o root -g wazuh -m 750 /tmp/custom-minisoar /var/ossec/integrations/custom-minisoar
 rm /tmp/minisoar-lab-ca.crt /tmp/custom-minisoar
 ```
@@ -119,6 +125,14 @@ Het script weigert als er nog geen alert van wazuh via HTTPS binnenkwam. Daarna 
 sudo bash ~/minisoar-v04/deploy/appsec-check.sh
 ```
 Verwacht: **30 geslaagd, 0 mislukt**. Nieuw zijn de controles op `/docs`, `/openapi.json`, het certificaat met en zonder de lab-CA, HSTS, de body-limiet in NGINX, de gesloten poort 8000 en de rate limiting.
+
+## Problemen bij de uitvoering op 02/12/2026
+
+| Probleem | Oorzaak | Oplossing |
+|---|---|---|
+| `Temporary failure resolving` bij het installeren van NGINX | De WAN-poort van pfSense had geen DHCP-adres meer (*DHCP down* bij **Status → Interfaces**), waarschijnlijk na de pauze van pfSense in L16. soar bereikte pfSense wel, maar pfSense het internet niet. | **Renew** op WAN in **Status → Interfaces**. Het script stopte zonder iets te wijzigen en kon gewoon opnieuw. |
+| `scp …/etc/minisoar/tls/ca.crt: No such file or directory` | `/etc/minisoar` is niet leesbaar voor gewone gebruikers (daar staat ook `minisoar.env`); `scp` meldt dat als *No such file*. | Eerst met `sudo install` een kopie naar de thuismap (stap 3). |
+| `openssl` en `grep` op wazuh: *Permission denied* | `/var/ossec` is alleen leesbaar voor root en de groep wazuh. | De controles met `sudo` uitvoeren (stap 4). |
 
 ## Terugdraaien
 

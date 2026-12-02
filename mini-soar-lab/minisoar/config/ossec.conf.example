@@ -4,6 +4,8 @@
   Vervang WAZUH_TOKEN door de waarde van MINISOAR_WAZUH_TOKEN uit /etc/minisoar/minisoar.env
   op soar, op de VM zelf (nooit via chat of Git).
   Het echte ossec.conf staat in .gitignore. Rechten: root:wazuh 660.
+  Sinds versie 0.4 (HTTPS): de lab-CA als /var/ossec/etc/minisoar-ca.pem (root:wazuh 640),
+  zie docs/https.md. Vóór versie 0.4 was de hook_url http://10.10.40.30:8000/api/v1/alerts.
   Daarna: sudo systemctl restart wazuh-manager
 -->
 
@@ -11,7 +13,7 @@
 <ossec_config>
   <integration>
     <name>custom-minisoar</name>
-    <hook_url>http://10.10.40.30:8000/api/v1/alerts</hook_url>
+    <hook_url>https://10.10.40.30/api/v1/alerts</hook_url>
     <api_key>WAZUH_TOKEN</api_key>
     <group>sshd</group>
     <level>5</level>
@@ -23,7 +25,7 @@
 <ossec_config>
   <integration>
     <name>custom-minisoar</name>
-    <hook_url>http://10.10.40.30:8000/api/v1/alerts</hook_url>
+    <hook_url>https://10.10.40.30/api/v1/alerts</hook_url>
     <api_key>WAZUH_TOKEN</api_key>
     <rule_id>2502</rule_id>
     <alert_format>json</alert_format>

@@ -130,9 +130,31 @@ Bijkomende regels: testfixtures krijgen nooit CTI en nooit een respons. Een fixt
 
 - systemd: eigen gebruiker `minisoar`, `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, `PrivateDevices`, beperkte adresfamilies.
 - De code in `/opt/minisoar/app` is van root; de dienst kan ze niet wijzigen.
-- ufw op soar: SSH alleen vanaf 10.10.40.10; TCP 8000 alleen vanaf 10.10.40.20 en 10.10.40.10.
+- ufw op soar: SSH alleen vanaf 10.10.40.10; HTTPS (443) alleen vanaf 10.10.40.20 en 10.10.40.10. Poort 8000 luistert alleen op 127.0.0.1 (sinds versie 0.4).
 - pfSense blokkeert de endpoint-netwerken richting management (Block PRIVATE_NETWORKS).
 - Python-pakketten worden vastgelegd in `/opt/minisoar/requirements.lock`.
+
+## Resultaat na HTTPS (versie 0.4)
+
+Uitgevoerd op 02/12/2026 op soar, na `setup-https.sh --finish`. Labtest L19. De eerste 21 controles zijn dezelfde als hierboven en slaagden opnieuw; nieuw zijn:
+
+```text
+PASS  API-documentatie /docs uitgeschakeld                           404
+PASS  API-schema /openapi.json uitgeschakeld                         404
+== Transport (HTTPS via NGINX)
+PASS  HTTPS met de lab-CA: certificaat geldig                        200
+PASS  HTTPS zonder de lab-CA: geweigerd (curl 60)                    60
+PASS  HSTS-header aanwezig                                           1
+PASS  API via HTTPS zonder token                                     401
+PASS  Body groter dan 64 KiB via NGINX                               413
+PASS  Poort 8000 niet bereikbaar op 10.10.40.30                      000
+PASS  Rate limiting: 150 snelle verzoeken geven 429                  1
+      (111 van de 150 verzoeken kregen 429)
+
+Resultaat: 30 geslaagd, 0 mislukt (2026-12-02T15:39:25+00:00)
+```
+
+De rate limiting liet 39 van de 150 verzoeken door: de burst van 40 plus wat er in de korte duur bijkwam. De rest kreeg 429 en bereikte de applicatie niet.
 
 ## Automatische securityscans
 
@@ -142,8 +164,8 @@ Bij elke push draaien in GitHub Actions: de unittests, **Bandit** (statische ana
 
 | Beperking | Risico | Mogelijke verbetering |
 |---|---|---|
-| Verkeer naar poort 8000 gaat over HTTP, niet HTTPS | tokens zijn leesbaar voor wie het management-netwerk kan afluisteren | TLS met een eigen certificaat in Uvicorn |
+| ~~Verkeer naar poort 8000 gaat over HTTP~~ | – | **opgelost in versie 0.4**: HTTPS via NGINX met een lab-CA ([https.md](https.md)) |
 | Eén admin-token voor alle analisten | goedkeuringen zijn niet aan een persoon gekoppeld | accounts per analist, of tokens per persoon |
-| Geen rate limiting | iemand met een geldig token kan de dienst overspoelen | limiet per token, of een reverse proxy |
-| `/docs` (Swagger) is open | toont de API-structuur, geen gegevens | uitschakelen buiten de labomgeving |
+| ~~Geen rate limiting~~ | – | **opgelost in versie 0.4**: `limit_req` per bron-IP in NGINX |
+| ~~`/docs` (Swagger) is open~~ | – | **opgelost in versie 0.4**: uitgeschakeld, alleen aan met `MINISOAR_API_DOCS=1` |
 | Integrator houdt geen wachtrij bij | alerts gaan verloren als soar onbereikbaar is | wachtrij of opnieuw inlezen uit `alerts.json` |

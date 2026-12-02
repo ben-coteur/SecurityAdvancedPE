@@ -18,6 +18,7 @@
       </div>
     </div>
     <div class="topbar-right" id="session-controls" hidden>
+      <span class="whoami" id="whoami" title="Aangemeld account"></span>
       <span class="health" id="health" role="status">Verbinden…</span>
       <div class="segmented" role="group" aria-label="Filter op herkomst">
         <button type="button" data-origin="" aria-pressed="true">Alles</button>
@@ -33,10 +34,10 @@
   <main>
     <section class="login card" id="login" hidden>
       <h2>Aanmelden</h2>
-      <p>Plak het admin-token uit <code>/etc/minisoar/minisoar.env</code>
-         (regel <code>MINISOAR_ADMIN_TOKEN</code>). Het token blijft alleen in dit tabblad bewaard.</p>
+      <p>Plak je <strong>persoonlijke token</strong>. Je kreeg het één keer te zien toen je account
+         werd aangemaakt met <code>deploy/manage-accounts.sh</code>. Het token blijft alleen in dit tabblad bewaard.</p>
       <form id="login-form">
-        <label for="token">Admin-token</label>
+        <label for="token">Persoonlijke token</label>
         <input id="token" type="password" autocomplete="off" spellcheck="false" required minlength="32">
         <button type="submit">Verbinden</button>
         <p class="error" id="login-error" role="alert"></p>
@@ -98,7 +99,7 @@
             <thead>
               <tr>
                 <th>Actie</th><th>IP-adres</th><th>Case</th><th>Status</th><th>Voorgesteld door</th>
-                <th>Tijd</th><th>Handeling</th>
+                <th>Beslist door</th><th>Tijd</th><th>Handeling</th>
               </tr>
             </thead>
             <tbody></tbody>

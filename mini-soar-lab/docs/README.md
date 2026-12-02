@@ -15,6 +15,7 @@
 | [../TESTING.md](../TESTING.md) | overzicht van alle tests: verwacht, effectief, status, bewijs, meetresultaten | 7 |
 | [tests-en-foutafhandeling.md](tests-en-foutafhandeling.md) | unittests, AppSec-controles, labtests, false positives (details) | 7 |
 | [appsec.md](appsec.md) | authenticatie, autorisatie, inputvalidatie, secretbeheer, logging | 8 |
+| [accounts-en-hardening.md](accounts-en-hardening.md) | persoonlijke accounts met rollen en vier-ogenprincipe; ufw op wazuh; smallere LAN-regel in pfSense (deel 16) | review 02/12 |
 | [https.md](https.md) | HTTPS via NGINX met een eigen lab-CA, rate limiting, stappen in het lab (deel 15) | review 02/12 |
 | [automatisatie-en-scripts.md](automatisatie-en-scripts.md) | alle scripts en configuratie | 9 |
 | [ai-log.md](ai-log.md) | AI-gebruik: tools, toepassingen, validatie, fouten, securityrisico's, eigen bijdrage | 10 |

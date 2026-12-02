@@ -37,19 +37,19 @@ flowchart LR
     subgraph MGMT["Management - VMnet1 10.10.40.0/24"]
         win["Windows-host<br/>10.10.40.10<br/>browser, SSH"]
         wazuh["wazuh<br/>10.10.40.20<br/>manager, indexer, dashboard<br/>Integrator custom-minisoar"]
-        soar["soar<br/>10.10.40.30<br/>Mini-SOAR FastAPI + SQLite<br/>dashboard :8000"]
+        soar["soar<br/>10.10.40.30<br/>NGINX :443 → Mini-SOAR<br/>FastAPI + SQLite"]
     end
 
     attack -- "SSH 22 (toegelaten)" --> fw
     fw --> server
     server -- "TCP 1514/1515 agentverkeer" --> wazuh
-    wazuh -- "HTTP POST /api/v1/alerts<br/>Wazuh-token" --> soar
+    wazuh -- "HTTPS 443 POST /api/v1/alerts<br/>Wazuh-token, lab-CA" --> soar
     soar -- "HTTPS (CTI)" --> fw
     fw --> wan --> internet --> abuse
     soar -- "SSH 22, sleutel met forced command<br/>add / del / list" --> bl
     bl -- "pfctl -T add / delete<br/>pfctl -k (states)" --> fw
-    win -- "HTTPS 443 dashboard Wazuh<br/>HTTP 8000 dashboard Mini-SOAR" --> wazuh
-    win --> soar
+    win -- "HTTPS 443 dashboard Wazuh" --> wazuh
+    win -- "HTTPS 443 dashboard Mini-SOAR" --> soar
 ```
 
 ### Componenten
@@ -71,7 +71,8 @@ flowchart LR
 | attack | management | – | geblokkeerd | standaard deny op ATTACK |
 | server | wazuh | TCP 1514, 1515 | agentverkeer en registratie | pfSense-regels op SERVERS |
 | server | soar | – | geblokkeerd (Block PRIVATE_NETWORKS) | pfSense en ufw op soar |
-| wazuh | soar | TCP 8000 | alerts doorsturen | zelfde subnet; ufw op soar laat alleen 10.10.40.20 en 10.10.40.10 toe |
+| wazuh | soar | TCP 443 (HTTPS) | alerts doorsturen | zelfde subnet; ufw op soar laat 443 alleen toe vanaf 10.10.40.20 en 10.10.40.10; Uvicorn luistert alleen op 127.0.0.1:8000 |
+| Windows | soar | TCP 443 (HTTPS) | dashboard Mini-SOAR | ufw op soar; Windows vertrouwt de lab-CA |
 | soar | pfSense | TCP 22 | blokkering beheren | SSH alleen met publieke sleutels; sleutel beperkt tot `soar-blocklist` en bron 10.10.40.30 |
 | soar | AbuseIPDB | TCP 443 | CTI voor publieke IP's | standaard LAN-regel en NAT op pfSense |
 
