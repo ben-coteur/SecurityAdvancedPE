@@ -1,0 +1,101 @@
+# Mini-SOAR: unittests en securityscans bij elke push en pull request.
+# Dit bestand hoort in de ROOT van de repository: .github/workflows/mini-soar-lab.yml
+name: Mini-SOAR tests en securityscans
+
+on:
+  push:
+    paths:
+      - "mini-soar-lab/**"
+      - ".github/workflows/mini-soar-lab.yml"
+  pull_request:
+    paths:
+      - "mini-soar-lab/**"
+      - ".github/workflows/mini-soar-lab.yml"
+  workflow_dispatch:
+
+# Alleen lezen: de workflow kan niets wijzigen in de repository.
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_VERSION: "8.26.0"
+
+jobs:
+  unittests:
+    name: Unittests
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mini-soar-lab/minisoar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Pakketten installeren
+        run: python -m pip install -r requirements.txt
+      - name: Unittests uitvoeren
+        run: |
+          set -o pipefail
+          python -m unittest discover -s tests -v 2>&1 | tee unittest.log
+          echo "### Unittests" >> "$GITHUB_STEP_SUMMARY"
+          tail -n 3 unittest.log >> "$GITHUB_STEP_SUMMARY"
+
+  bandit:
+    name: Bandit (statische analyse)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mini-soar-lab/minisoar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install bandit
+      - name: Volledig rapport (alle niveaus, ter info)
+        run: bandit -r app integrations/custom-minisoar -f txt || true
+      - name: Controle (faalt bij middel of hoog)
+        run: |
+          bandit -r app integrations/custom-minisoar -ll -ii -f txt
+          echo "### Bandit: geen bevindingen van niveau middel of hoog" >> "$GITHUB_STEP_SUMMARY"
+
+  pip-audit:
+    name: pip-audit (kwetsbare pakketten)
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: mini-soar-lab/minisoar
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install pip-audit
+      - name: Pakketten controleren
+        run: |
+          # requirements.lock = de exacte versies op soar (pip freeze); anders requirements.txt.
+          if [ -f requirements.lock ]; then REQ=requirements.lock; else REQ=requirements.txt; fi
+          echo "Gecontroleerd: $REQ"
+          pip-audit -r "$REQ" --desc
+          echo "### pip-audit: geen bekende kwetsbaarheden in $REQ" >> "$GITHUB_STEP_SUMMARY"
+
+  gitleaks:
+    name: Gitleaks (geheimen in de volledige historiek)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # alle commits, niet alleen de laatste
+      - name: Gitleaks downloaden en controleren
+        run: |
+          base="https://gh.hhj520.top/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfLO "$base/$file"
+          curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          sha256sum --ignore-missing -c "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          tar -xzf "$file" gitleaks
+      - name: Historiek scannen
+        run: |
+          ./gitleaks git . --redact --verbose --exit-code 1
+          echo "### Gitleaks: geen geheimen gevonden in de historiek" >> "$GITHUB_STEP_SUMMARY"

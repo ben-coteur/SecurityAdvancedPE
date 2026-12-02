@@ -12,31 +12,6 @@
 
 Code: `minisoar/app/cti.py`, `minisoar/app/scoring.py`. Configuratie: `MINISOAR_ABUSEIPDB_KEY` in `/etc/minisoar/minisoar.env`.
 
-## Welke gegevens we verzamelen en waarom
-
-| Gegeven | Gebruikt voor | Waarom |
-|---|---|---|
-| `abuseConfidenceScore` (0–100) | de risicoscore (× 0,2, max. 20 punten) | het enige samengevatte oordeel van AbuseIPDB; transparant en na te rekenen |
-| `totalReports`, `lastReportedAt` | alleen ter info, opvraagbaar via `GET /api/v1/cti/{ip}` | toont of een score op veel recente meldingen steunt of op een paar oude |
-| `countryCode`, `isp`, `usageType` | alleen ter info, opvraagbaar via `GET /api/v1/cti/{ip}` | context, bv. een cloudprovider of een telecomoperator; **telt bewust niet mee**, om geen vooroordeel per land of provider in de score te bouwen |
-| `isWhitelisted` | alleen ter info, opvraagbaar via `GET /api/v1/cti/{ip}` | waarschuwt dat het om een bekende, legitieme dienst kan gaan |
-
-We sturen alleen het IP-adres naar AbuseIPDB, nooit gebruikersnamen, logregels of interne adressen. We melden zelf niets aan AbuseIPDB (alleen `check`, geen `report`).
-
-## Waarom een hoge reputatiescore op zich geen reden is om te blokkeren
-
-Een slechte reputatie is een aanwijzing, geen bewijs. Daarom telt CTI voor maximaal 20 punten, en kan een case nooit alleen door CTI middel (30) of hoog (60) worden.
-
-| Reden | Toelichting |
-|---|---|
-| **Gedeelde adressen** | Achter één publiek IP zitten vaak veel gebruikers: NAT bij bedrijven, carrier-grade NAT bij mobiele operatoren, VPN-diensten, Tor-exits. Een slechte score kan van iemand anders komen. |
-| **Hergebruikte cloudadressen** | Cloudproviders geven IP's opnieuw uit. Wie vandaag een IP krijgt, erft de meldingen van de vorige huurder. |
-| **Verouderde of valse meldingen** | Meldingen zijn crowdsourced en worden niet allemaal gecontroleerd. Een concurrent of een fout ingestelde honeypot kan een IP onterecht laten scoren. |
-| **Het omgekeerde gebeurt ook** | Een aanvaller op een nieuw of schoon IP heeft score 0. Zonder intern bewijs zou CTI hem doorlaten; met ons model blijft het interne bewijs doorslaggevend. |
-| **Geen verband met wat hier gebeurde** | De score zegt wat een IP elders deed, niet wat het in ons netwerk doet. Een blokkering moet gebaseerd zijn op gedrag dat Wazuh hier zag. |
-
-In deze opstelling is een publiek IP bovendien **nooit blokkeerbaar**: alleen 10.10.20.0/24 kan in `SOAR_BLOCKLIST` komen ([response.md](response.md)). CTI beïnvloedt dus de prioriteit van een case, nooit rechtstreeks de firewall.
-
 ## Bron: AbuseIPDB APIv2 `check`
 
 | Onderdeel | Waarde |
@@ -62,7 +37,7 @@ De dienst gooit bij CTI-fouten nooit een fout naar Wazuh: de alert is op dat mom
 
 ## Hoe aangetoond
 
-**Belangrijk voor het verslag:** de aanval in het lab komt van het privé-adres 10.10.20.50. De echte SSH-aanval in de keten krijgt dus nooit CTI-punten. De koppeling met AbuseIPDB is **apart getest**, met een publiek voorbeeld-IP via de API, en de volledige keten met CTI-punten alleen met unittests. Dat is een bewuste keuze: het lab openstellen voor echte aanvallen van op internet doen we niet.
+Het lab gebruikt alleen privé-adressen, dus een echte CTI-verrijking kan in de keten niet voorkomen. De koppeling is daarom apart getest.
 
 | Test | Resultaat |
 |---|---|

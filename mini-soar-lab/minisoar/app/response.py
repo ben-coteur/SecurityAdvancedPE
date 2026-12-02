@@ -87,10 +87,6 @@ class SSHBlocker:
             raise ResponseError(f"pfSense niet bereikbaar: {exc}", 502) from exc
         out = (res.stdout or "").strip()
         lines = out.splitlines()
-        if res.returncode == 255:
-            # 255 komt van ssh zelf (verbinding, sleutel, hostsleutel), niet van soar-blocklist.
-            detail = (res.stderr or "").strip()[:200] or "ssh-verbinding mislukt"
-            raise ResponseError(f"pfSense niet bereikbaar: {detail}", 502)
         if res.returncode != 0 or not lines or not lines[-1].startswith("OK"):
             detail = (lines[-1] if lines else "") or (res.stderr or "").strip()[:200]
             raise ResponseError(f"pfSense weigerde de opdracht: {detail or 'exit ' + str(res.returncode)}", 502)

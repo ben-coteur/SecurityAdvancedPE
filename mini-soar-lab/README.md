@@ -7,9 +7,9 @@ attack ──SSH──► server ──agent──► Wazuh ──Integrator─�
 10.10.20.50     10.10.30.10       10.10.40.20           10.10.40.30                 SOAR_BLOCKLIST
 ```
 
-Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD met trust boundaries](docs/threat-model.md#4-datastroomdiagram-met-trust-boundaries).
+Volledig schema en datastroom: [docs/architectuur.md](docs/architectuur.md).
 
-## Status (2 december 2026)
+## Status (23 november 2026)
 
 | Fase | Wat | Aangetoond in het lab |
 |---|---|---|
@@ -19,18 +19,7 @@ Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD 
 | 3 | Risicoscore met uitleg, AbuseIPDB-CTI voor publieke IP's | scores 38 en 40 (middel); CTI-opvraging ok |
 | 4 | Goedgekeurde blokkering van 15 minuten via `SOAR_BLOCKLIST` | ping en SSH geblokkeerd; opheffen en automatisch vervallen werken |
 
-56 unittests en 21 AppSec-controles op de draaiende dienst slagen. Op 2 december zijn ook de brute force op root (hoog 68, automatisch voorstel), de dubbele alert en het herladen van pfSense in het lab aangetoond. Alle tests met verwacht en effectief resultaat: **[TESTING.md](TESTING.md)**.
-
-## Security
-
-| Onderwerp | Document |
-|---|---|
-| Threat model (STRIDE, DFD, trust boundaries, restrisico's) | [docs/threat-model.md](docs/threat-model.md) |
-| Application security en de AppSec-controle | [docs/appsec.md](docs/appsec.md) |
-| Risicomodel en de onderbouwing van de drempels | [docs/risicomodel.md](docs/risicomodel.md) |
-| CTI, en waarom reputatie alleen niet volstaat | [docs/cti.md](docs/cti.md) |
-| MITRE ATT&CK en NIST CSF 2.0 | [docs/mitre-attack.md](docs/mitre-attack.md), [docs/nist-csf.md](docs/nist-csf.md) |
-| Incident response playbook | [docs/incident-response.md](docs/incident-response.md) |
+55 unittests slagen. De open labtests staan in [docs/tests-en-foutafhandeling.md](docs/tests-en-foutafhandeling.md).
 
 ## Inhoud van deze repository
 
@@ -43,7 +32,6 @@ Schema's: [netwerk, applicatie en datastroom](docs/architectuur.md) en het [DFD 
 | [`minisoar/integrations/`](minisoar/integrations/) | Wazuh Integrator-script `custom-minisoar` |
 | [`minisoar/tests/`](minisoar/tests/) | unittests |
 | [`minisoar/fixtures/`](minisoar/fixtures/) | gemarkeerde testalerts (`"minisoar_fixture": true`) |
-| [`minisoar/config/`](minisoar/config/) | voorbeeldconfiguratie zonder geheimen: `minisoar.env.example`, `ossec.conf.example` |
 
 ## Snel starten
 
@@ -58,7 +46,7 @@ Meer over elk script: [docs/automatisatie-en-scripts.md](docs/automatisatie-en-s
 
 ## Geheimen
 
-Deze repository bevat **geen** tokens, sleutels, wachtwoorden of databases. Die worden op de VM's zelf aangemaakt; zie [docs/appsec.md](docs/appsec.md#secretbeheer). Voorbeelden zonder geheimen staan in [`minisoar/config/`](minisoar/config/). Zet `/etc/minisoar/minisoar.env`, `ossec.conf`, sleutelbestanden en `*.db` nooit in Git. `.gitignore` helpt daarbij, maar controleer altijd met `git status` voor je commit.
+Deze repository bevat **geen** tokens, sleutels, wachtwoorden of databases. Die worden op de VM's zelf aangemaakt; zie [docs/appsec.md](docs/appsec.md#secretbeheer). Zet `/etc/minisoar/minisoar.env`, `ossec.conf`, sleutelbestanden en `*.db` nooit in Git. `.gitignore` helpt daarbij, maar controleer altijd met `git status` voor je commit.
 
 ## Feedback
 

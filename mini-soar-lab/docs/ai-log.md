@@ -1,58 +1,21 @@
-# AI-gebruik en AI-log
+# AI-log
 
-Dit document beschrijft hoe AI gebruikt werd in het project: welke tools, waarvoor, wat de AI leverde, hoe het team dat controleerde, welke fouten de AI maakte, en wat het team zelf deed en besliste.
+Dit logboek beschrijft hoe AI gebruikt werd in het project: wat de AI leverde, wat het team besliste en uitvoerde, en hoe het resultaat gecontroleerd werd.
 
 | | |
 |---|---|
-| Opgesteld | door Claude, op basis van de chatgeschiedenis. **Het team leest dit na en vult de gemarkeerde delen aan.** |
+| Tool | Claude (Anthropic), Opus 5.5, via claude.ai |
 | Periode | 11 november – 2 december 2026 |
+| Opgesteld | door Claude, op basis van de chatgeschiedenis. **Het team leest dit na en vult aan waar nodig.** |
 
-## 1. Gebruikte AI-tools
-
-| Tool | Gebruikt door | Waarvoor |
-|---|---|---|
-| Claude (Anthropic), model Opus 5.5, via claude.ai | team | ontwerp, code, scripts, begeleiding in het lab, documentatie |
-| tweede AI-sessie (*tool in te vullen door het team*) | team | een onafhankelijke beoordeling van de handleiding v1.4 tegen de beoordelingschecklist (02/12) |
-| *aan te vullen door het team: andere tools, bv. voor de presentatie* | | |
-
-## 2. Toepassingen
-
-| Toepassing | Voorbeelden uit dit project |
-|---|---|
-| **Scripting en code** | de Mini-SOAR (FastAPI), het Integrator-script, `soar-blocklist` op pfSense, de installatiescripts, 55 unittests, `appsec-check.sh` |
-| **Debugging** | de LAN-regel met bestemming *Any*, het adresconflict op VMnet1, de inactieve `ssh.service`, de beschadigde heredoc na het plakken |
-| **Architectuur en ontwerp** | het stappenplan in vier fases, het risicomodel, de keuze voor SSH met een forced command, het threat model |
-| **Documentatie** | de installatiehandleiding v1.1–v1.4, deze GitHub-documentatie, de schema's |
-| **Interpretatie van Wazuh-alerts** | welke regels (5760, 2502, 5763, 5710) bij welke poging horen, welke velden bruikbaar zijn (`data.srcip`, niet `rule.firedtimes`) |
-
-## 3. Welke onderdelen door AI ondersteund werden
-
-| Onderdeel | Aandeel van de AI | Aandeel van het team |
-|---|---|---|
-| Labinfrastructuur, deel 1–10 van de handleiding | geen: vóór het AI-gebruik opgebouwd en getest | volledig |
-| Tweede opbouw van het lab (22/11) | stap-voor-stap-begeleiding | alle handelingen in VMware, pfSense en de VM's |
-| Code en scripts van de Mini-SOAR | geschreven door de AI | ontwerpkeuzes, installatie en tests in het lab |
-| Ontwerpkeuzes (CTI-bron, risicomodel, blokkeermethode, duur) | voorgelegd als keuzevraag met voor- en nadelen | **beslist door het team** |
-| Labresultaten | geen: de AI kan het lab niet zien | uitgevoerd, uitvoer en screenshots aangeleverd |
-| Documentatie | geschreven door de AI | nagelezen en aangevuld (*na te kijken door het team*) |
-
-## 4. Werkwijze en validatie
+## Werkwijze
 
 - De **installatiehandleiding v1.0** (deel 1–10) is vóór het AI-gebruik door het team opgebouwd en getest. De AI kreeg die als vertrekpunt.
 - **Ontwerpkeuzes** met gevolgen (CTI-bron, risicomodel, manier van blokkeren, duur, wanneer een voorstel) heeft de AI als keuzevraag voorgelegd. Het **team besliste**.
 - **Code en scripts** heeft de AI geschreven en vóór levering getest met unittests, een nagebootste Mini-SOAR, pfSense of AbuseIPDB, en een headless browser.
 - **In het lab** voerde het team alles zelf uit en rapporteerde het de uitvoer en schermafbeeldingen. Alleen wat het team in het lab zag, staat in de documentatie als "waargenomen".
-- **Documentatie tegen de code**: beweringen in de documentatie (bv. welke velden het dashboard toont) worden nagekeken in de broncode voordat ze opgeleverd worden.
-- **Officiële bronnen en echte uitvoer**: de AbuseIPDB-API (headers, velden) is nagekeken tegen de documentatie van AbuseIPDB. Voor Wazuh golden de echte alerts uit het lab als bron (regels, velden, MITRE-ids), en voor pfSense de schermen die het team zag, omdat de installer veranderd was.
 
-| Validatiemethode | Wat ermee aangetoond werd |
-|---|---|
-| unittests (56) | logica van validatie, deduplicatie, risicomodel, CTI, respons, pfSense-script |
-| `appsec-check.sh` op de draaiende dienst | authenticatie, rollen, inputvalidatie, headers: 21/21 (02/12) |
-| labtests L1–L16 en scenario's S1–S7 | de echte keten, met datum en waarneming |
-| narekenen | elke risicoscore uit het lab is met de hand nagerekend tegen de formule |
-
-## 5. Chronologie
+## Chronologie
 
 | Datum | Doel | Wat de AI leverde | Wat het team deed of besliste | Controle |
 |---|---|---|---|---|
@@ -66,12 +29,9 @@ Dit document beschrijft hoe AI gebruikt werd in het project: welke tools, waarvo
 | 23/11 | Fase 3 | `risk.py`, `cti.py`, `scoring.py`, migratie, dashboarduitbreiding, `update.sh`, 19 extra tests | koos **AbuseIPDB**, **optelsom met uitleg**, **regel 2502 erbij** | 34 tests OK; labtest: scores 38 en 40, zoals voorspeld |
 | 23/11 | Fase 4 | `response.py`, `soar-blocklist`, `setup-response.sh`, responsdeel van het dashboard, 21 extra tests | koos **SSH met pfctl** (geen REST-pakket), **15 minuten**, **hoog automatisch / middel op verzoek** | 55 tests OK; browsertest van de klikflow; labtest door het team: blokkering, opheffen en automatisch vervallen |
 | 23/11 | Handleiding | v1.3 (deel 13) en v1.4 (deel 14) | – | omgezet naar PDF en nagekeken |
-| 02/12 | GitHub | deze documentatie, `appsec-check.sh` | zelf gepusht naar de repository | grep op geheimen vóór elke zip |
-| 02/12 | Labtests en feedback | testinstructies L8–L16, verwerking van de resultaten; threat model, NIST CSF, playbook, onderbouwing van het risicomodel na de review | tests uitgevoerd; liet het project beoordelen door een tweede AI-sessie en koos de prioriteiten | resultaten uit het lab, niet uit de verwachting |
+| 02/12 | GitHub | deze documentatie, `appsec-check.sh` | – | – |
 
-## 6. Fouten van de AI en hoe ze opgevangen werden
-
-Alleen fouten die echt van de AI kwamen. Fouten in het lab die met AI-hulp gevonden werden, staan in de volgende tabel.
+## Fouten van de AI en hoe ze opgevangen werden
 
 | Wanneer | Fout | Opgevangen door | Correctie |
 |---|---|---|---|
@@ -82,13 +42,8 @@ Alleen fouten die echt van de AI kwamen. Fouten in het lab die met AI-hulp gevon
 | 22/11 | Lang script via plakken in de terminal raakte beschadigd | uitvoer van het team | kopiëren als bestand met `scp` en installeren met `install` |
 | 23/11 | Twee tests verwachtten "hoog" voor 12 pogingen zonder correlatie (in werkelijkheid 58) | falende unittests | tests aangepast aan het realistische scenario met regel 5763; het model zelf was correct |
 | 23/11 | `ssh` kon een waarschuwingsregel als IP in de lijst zetten | eigen controle | eigen HOME voor ssh en alleen geldige IP's aanvaarden, plus een test |
-| 02/12 | **Vals GitHub-domein.** In de push-instructies stond de repository onder een domein dat op GitHub leek maar het niet was. De AI nam de URL over zonder het domein te controleren, en stuurde het team zelfs naar die site in de browser. | Git weigerde door een certificaatfout; Chrome markeerde de site als phishing. Het team stopte en meldde het. | De AI erkende de fout, liet het team controleren of er gegevens verstuurd waren (nee) en of Git een omleiding had, en gaf het juiste adres om met de hand te typen. **Les:** domeinen altijd controleren; een certificaatfout nooit omzeilen. |
-| 02/12 | Bij die certificaatfout dacht de AI eerst aan een verkeerde klok of een antivirus, en stelde het een andere TLS-backend voor | de schermafbeelding van Chrome | De certificaatfout was juist de bescherming. De AI raadde ook af om `http.sslVerify` uit te zetten; dat advies was wel juist. |
-| 02/12 | Testinstructie L8 zocht naar regel 5760, maar de testgebruiker bestond niet, dus Wazuh maakte regel 5710 | lege uitvoer (`Expecting value`) bij het team | zoeken op 5710; het nieuwe scenario S7 toegevoegd |
-| 02/12 | Een `cut`-opdracht om de uitvoer in te korten, verminkte de regels (`"origin"":"private"`) | uitvoer van het team | uitgelegd dat het aan de opdracht lag, niet aan de applicatie |
-| 02/12 | Concept-tekst in `cti.md` beweerde dat het dashboard land en provider toont | eigen controle tegen de code vóór levering | aangepast: alleen opvraagbaar via de API |
 
-## 7. Fouten in het lab die met AI-hulp gevonden werden
+## Fouten in het lab die met AI-hulp gevonden werden
 
 | Probleem | Oorzaak | Oplossing |
 |---|---|---|
@@ -97,34 +52,9 @@ Alleen fouten die echt van de AI kwamen. Fouten in het lab die met AI-hulp gevon
 | `ssh.service inactive` op attack | socket activation in Ubuntu 24.04 | uitleg; `systemctl enable --now ssh` |
 | `wazuh-agent.service` niet gevonden | installatiecommando niet uitgevoerd | opnieuw uitgevoerd |
 
-## 8. Securityrisico's van AI-gebruik en hoe we ermee omgaan
+## Wat het team zelf moet kunnen uitleggen
 
-| Risico | Maatregel |
-|---|---|
-| Geheimen belanden in een chat | Tokens, wachtwoorden en sleutels werden nooit in de chat geplakt. Scripts lezen ze op de VM zelf uit (`sudo sed …` in een variabele) of vragen ze onzichtbaar (`read -rs`). Screenshots werden gemaakt zonder tokens. |
-| Geheimen belanden in GitHub | `.gitignore` voor `*.env`, `*.db`, sleutels en `ossec.conf`; voorbeeldconfiguratie zonder geheimen; grep op tokenpatronen vóór elke oplevering; Gitleaks over de historiek staat gepland. |
-| Onveilige code van de AI | inputvalidatie, geparametriseerde SQL, geen shell-uitbreiding in het pfSense-script, AppSec-controle op de draaiende dienst; Bandit en pip-audit staan gepland. |
-| Verkeerde of verzonnen informatie | niets als "waargenomen" zonder uitvoer van het lab; beweringen nagekeken tegen de code en officiële documentatie; zie de fouten in §6, waaronder het valse domein. |
-| Blind uitvoeren van opdrachten | het team voert elke opdracht zelf uit en ziet de uitvoer; opdrachten die iets wijzigen, worden vooraf uitgelegd. De AI had geen toegang tot het lab of tot de repository. |
-
-## 9. Eigen bijdrage van het team
-
-*In te vullen door het team: wie deed wat, welke beslissingen namen jullie zelf, wat hebben jullie zelf uitgezocht of aangepast?* Voorbeelden uit de chat die jullie kunnen uitwerken:
-
-- de volledige eerste opbouw van het lab (deel 1–10) vóór het AI-gebruik;
-- de keuze om terug te gaan van AWS naar VMware;
-- de ontwerpkeuzes in fase 3 en 4: AbuseIPDB, een optelsom met uitleg, regel 2502, SSH met pfctl, 15 minuten, hoog automatisch en middel op verzoek;
-- het herkennen van de phishingsite en het stoppen vóór er iets ingevuld werd;
-- alle labtests en de interpretatie van wat er in het dashboard en in pfSense te zien was;
-- het laten beoordelen van het project en het kiezen van de prioriteiten daarna.
-
-## 10. Beperkingen: waarom AI-output niet blind vertrouwd wordt
-
-- De AI ziet het lab niet. Wat ze over het lab zegt, is een verwachting tot het team de uitvoer toont. Twee keer bleek die verwachting fout (regel 5710 in plaats van 5760; 58 in plaats van "hoog" bij 12 pogingen zonder correlatie).
-- De AI kan informatie overnemen zonder ze te controleren, zoals het valse domein. Een AI die overtuigend klinkt, is daarom geen bewijs.
-- Kennis van de AI kan verouderd zijn: de pfSense-installer was veranderd ten opzichte van wat de AI verwachtte; het team volgde de schermen die het echt zag.
-- Het team moet zelf kunnen uitleggen:
-  - waarom elk onderdeel van het risicomodel meetelt ([risicomodel.md](risicomodel.md));
-  - waarom CTI niet geldt voor privé-adressen ([cti.md](cti.md));
-  - waarom de SSH-sleutel naar pfSense veilig genoeg is, en waar de grenzen liggen ([response.md](response.md), [threat-model.md](threat-model.md));
-  - welke labresultaten zelf waargenomen zijn, en welke alleen via unittests aangetoond ([TESTING.md](../TESTING.md)).
+- waarom elk onderdeel van het risicomodel meetelt ([risicomodel.md](risicomodel.md));
+- waarom CTI niet geldt voor privé-adressen ([cti.md](cti.md));
+- waarom de SSH-sleutel naar pfSense veilig genoeg is, en waar de grenzen liggen ([response.md](response.md), [appsec.md](appsec.md));
+- welke labresultaten zelf waargenomen zijn, en welke alleen via unittests aangetoond ([tests-en-foutafhandeling.md](tests-en-foutafhandeling.md)).

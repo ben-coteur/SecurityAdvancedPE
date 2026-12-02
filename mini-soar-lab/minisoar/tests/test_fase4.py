@@ -217,22 +217,13 @@ class ResponseTests(unittest.TestCase):
 
 
 class SSHBlockerTests(unittest.TestCase):
-    def runner(self, out, code=0, err=""):
+    def runner(self, out, code=0):
         calls = []
 
         def run(cmd, **kw):
             calls.append(cmd)
-            return subprocess.CompletedProcess(cmd, code, stdout=out, stderr=err)
+            return subprocess.CompletedProcess(cmd, code, stdout=out, stderr="")
         return run, calls
-
-    def test_ssh_connection_error_is_unreachable(self):
-        # Waargenomen in L16: pfSense gepauzeerd, ssh geeft exitcode 255.
-        run, _ = self.runner("", code=255, err="ssh: connect to host 10.10.40.1 port 22: Connection timed out\n")
-        b = response.SSHBlocker("10.10.40.1", "admin", "/k", "/kh", runner=run)
-        with self.assertRaises(response.ResponseError) as ctx:
-            b.add("10.10.20.50")
-        self.assertTrue(str(ctx.exception).startswith("pfSense niet bereikbaar"))
-        self.assertIn("timed out", str(ctx.exception))
 
     def test_command_line_is_strict(self):
         run, calls = self.runner("OK add 10.10.20.50\n")
