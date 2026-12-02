@@ -73,13 +73,13 @@ Het script stuurt alleen verzoeken die geweigerd moeten worden of alleen lezen. 
 | L17 | Alert via HTTPS na deel 15 ([https.md](https.md), stap 5) | `HTTP 201` in `integrations.log`; `POST /api/v1/alerts … 201` van 10.10.40.20 in de access-log van NGINX | 2× regel 5710 met `HTTP 201` (case #14, laag 23); `setup-https.sh --finish` vond beide in de access-log van NGINX | 02/12/2026 |
 | L18 | `setup-https.sh --finish` | poort 8000 van buitenaf dicht, HTTPS werkt | Uvicorn op 127.0.0.1, ufw-regels voor 8000 verwijderd, `http://10.10.40.30:8000` niet meer bereikbaar, HTTPS werkt | 02/12/2026 |
 | L19 | `appsec-check.sh` na deel 15 | 30 geslaagd, 0 mislukt | **30 geslaagd, 0 mislukt**; rate limiting: 111 van 150 snelle verzoeken kregen 429 ([uitvoer](appsec.md#resultaat-na-https-versie-04)) | 02/12/2026 |
-| L20 | Persoonlijke accounts aanmaken ([accounts-en-hardening.md](accounts-en-hardening.md), stap 2–3) | controle toont naam en rol; dashboard toont *naam · rol*; lezer ziet geen knoppen | *open* | |
-| L21 | ufw op wazuh (stap 4) | SSH en dashboard vanaf Windows werken; soar → wazuh:22 *timed out*; agent blijft actief | *open* | |
-| L22 | Smallere LAN-regel in pfSense (stap 5) | soar → server HTTP `000`, ping werkt, internet werkt | *open* | |
-| L23 | Vier-ogenprincipe (stap 6) | eigen voorstel van ben: 403; goedgekeurd door timo, *Beslist door timo* in het dashboard | *open* | |
-| L24 | Lezer probeert een voorstel via de API (stap 7) | 403 | *open* | |
-| L25 | `appsec-check.sh` na deel 16 (stap 8) | 32 geslaagd, 0 mislukt | *open* | |
-| L26 | Back-up van de databank controleren (stap 9) | `ok` en de aantallen van vóór de update | *open* | |
+| L20 | Persoonlijke accounts aanmaken ([accounts-en-hardening.md](accounts-en-hardening.md), stap 2–3) | controle toont naam en rol; dashboard toont *naam · rol*; lezer ziet geen knoppen | accounts timo (admin), ben (analist), docent (lezer) aangemaakt; `list` toont de drie; dashboard: *timo · admin*; versie 0.5 actief | 02/12/2026 |
+| L21 | ufw op wazuh (stap 4) | SSH en dashboard vanaf Windows werken; soar → wazuh:22 *timed out*; agent blijft actief | ufw actief met 4 regels; SSH en dashboard vanaf Windows bevestigd; soar → wazuh:22 *timed out*; agent 001 *Active* | 02/12/2026 |
+| L22 | Smallere LAN-regel in pfSense (stap 5) | soar → server poort 80: vóór `Connection refused`, na `timed out`; poort 22 blijft open; internet werkt | poort 80 vóór de regels `Connection refused`, erna `timed out`; poort 22 `succeeded`; internet ok | 02/12/2026 |
+| L23 | Vier-ogenprincipe (stap 6) | eigen voorstel van ben: 403; goedgekeurd door timo, *Beslist door timo* in het dashboard | actie #7 voor case #15 (middel 48): ben via de API → *Vier-ogenprincipe: …* (403); goedgekeurd door timo (admin); opgeheven door ben; audittrail en `decided_by`/`ended_by` op naam | 02/12/2026 |
+| L24 | Lezer probeert een voorstel via de API (stap 7) | 403 | `403` voor docent | 02/12/2026 |
+| L25 | `appsec-check.sh` na deel 16 (stap 8) | 32 geslaagd, 0 mislukt | **32 geslaagd, 0 mislukt** | 02/12/2026 |
+| L26 | Back-up van de databank controleren (stap 9) | `ok` en de aantallen van vóór de update | back-up van 02/12 16:11: `integrity_check` = ok, 38 alerts, 5 acties | 02/12/2026 |
 
 ### Verbetering na L16
 

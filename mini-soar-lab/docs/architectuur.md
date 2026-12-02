@@ -69,8 +69,10 @@ flowchart LR
 |---|---|---|---|---|
 | attack | server | TCP 22, ICMP echo | gecontroleerde aanval | pfSense-regels op ATTACK |
 | attack | management | – | geblokkeerd | standaard deny op ATTACK |
-| server | wazuh | TCP 1514, 1515 | agentverkeer en registratie | pfSense-regels op SERVERS |
+| server | wazuh | TCP 1514, 1515 | agentverkeer en registratie | pfSense-regels op SERVERS; ufw op wazuh (alleen vanaf 10.10.30.0/24) |
 | server | soar | – | geblokkeerd (Block PRIVATE_NETWORKS) | pfSense en ufw op soar |
+| management | ATTACK, SERVERS | alleen TCP 22 en ICMP | beheer | LAN-regels in pfSense (alias `LAB_SEGMENTS`, versie 0.5) |
+| Windows | wazuh | TCP 22, 443 | beheer, Wazuh-dashboard | ufw op wazuh (versie 0.5) |
 | wazuh | soar | TCP 443 (HTTPS) | alerts doorsturen | zelfde subnet; ufw op soar laat 443 alleen toe vanaf 10.10.40.20 en 10.10.40.10; Uvicorn luistert alleen op 127.0.0.1:8000 |
 | Windows | soar | TCP 443 (HTTPS) | dashboard Mini-SOAR | ufw op soar; Windows vertrouwt de lab-CA |
 | soar | pfSense | TCP 22 | blokkering beheren | SSH alleen met publieke sleutels; sleutel beperkt tot `soar-blocklist` en bron 10.10.40.30 |

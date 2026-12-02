@@ -74,13 +74,13 @@ Per test: wat we verwachtten, wat we effectief zagen, de status en waar het bewi
 
 | # | Test | Verwacht | Effectief | Status | Bewijs |
 |---|---|---|---|---|---|
-| 43 | Analist keurt eigen voorstel goed | geweigerd (403), niets op pfSense | in de unittests zoals verwacht | Unittest; lab gepland (L23) | `test_analyst_cannot_approve_own_proposal` |
-| 44 | Andere analist of admin keurt goed | actief, naam in *Beslist door* en in de audittrail | in de unittests zoals verwacht | Unittest; lab gepland (L23) | `test_other_analyst_approves_and_is_recorded`, `test_admin_override_is_visible_in_audit` |
-| 45 | Lezer probeert een voorstel | 403 | – | Gepland (L24) | `test_role_permissions` |
-| 46 | Gedeeld admin-token via het netwerk | 401 zodra er persoonlijke accounts zijn | in de unittests zoals verwacht | Unittest; lab gepland (L25) | `test_shared_token_only_local_once_accounts_exist` |
-| 47 | ufw op wazuh | beheer werkt, soar → wazuh:22 geblokkeerd, agent actief | – | Gepland (L21) | – |
-| 48 | Management naar de labsegmenten | alleen SSH en ping | – | Gepland (L22) | – |
-| 49 | Back-up van de databank bruikbaar | `integrity_check` = ok | – | Gepland (L26) | – |
+| 43 | Analist keurt eigen voorstel goed | geweigerd (403), niets op pfSense | actie #7: *Vier-ogenprincipe: …* via de API; dashboard: *wacht op een andere analist* | Geslaagd 02/12 | `test_analyst_cannot_approve_own_proposal` |
+| 44 | Andere analist of admin keurt goed | actief, naam in *Beslist door* en in de audittrail | actie #7 goedgekeurd door timo (admin); actie #5 (systeem) door ben (analist) | Geslaagd 02/12 | `test_other_analyst_approves_and_is_recorded`, `test_admin_override_is_visible_in_audit` |
+| 45 | Lezer probeert een voorstel | 403 | 403 | Geslaagd 02/12 | `test_role_permissions` |
+| 46 | Gedeeld admin-token via het netwerk | 401 zodra er persoonlijke accounts zijn | 401 | Geslaagd 02/12 (L25) | `test_shared_token_only_local_once_accounts_exist` |
+| 47 | ufw op wazuh | beheer werkt, soar → wazuh:22 geblokkeerd, agent actief | zoals verwacht | Geslaagd 02/12 (L21) | – |
+| 48 | Management naar de labsegmenten | alleen SSH en ping | poort 80: van `refused` naar `timed out`; 22 open | Geslaagd 02/12 (L22) | – |
+| 49 | Back-up van de databank bruikbaar | `integrity_check` = ok | ok, 38 alerts, 5 acties | Geslaagd 02/12 (L26) | – |
 
 ## Automatische scans (GitHub Actions)
 
@@ -108,4 +108,4 @@ De eerste run faalde op twee punten, en die zijn bewust in het bewijs opgenomen:
 | Dubbele alerts tegengehouden (L8) | 2 van 2 | `integrations.log` 02/12 |
 | Tijd van alert in Wazuh tot antwoord van de Mini-SOAR | **mediaan 1 s**, maximum 5 s; 32 van de 34 alerts binnen 1 s | 34 automatisch doorgestuurde alerts van 22/11 tot 02/12: het alert-id begint met het tijdstip van de alert, de logregel van de Integrator wordt geschreven na het antwoord. Resolutie: 1 s. |
 | Alerts die de Mini-SOAR bereikten | 34 van 34 automatisch doorgestuurd, alle met HTTP 201 (buiten L10, waar de dienst bewust gestopt was) | `integrations.log` |
-| Tijd van goedkeuring tot blokkering | nog niet gemeten | af te lezen in de audittrail (▶) van een actie: *goedgekeurd* tegenover *actief* |
+| Tijd van goedkeuring tot blokkering in pfSense | **minder dan 1 s** bij 3 van 3 acties (#5, #6, #7): `decided_at` en `activated_at` in dezelfde seconde | `actions`-tabel, resolutie 1 s |

@@ -7,7 +7,7 @@ Versie 0.5 lost de twee laatste restrisico's van niveau **middel** uit het [thre
 | Eén gedeeld admin-token: een goedkeuring is niet aan een persoon te koppelen | S-5, R-1 | **persoonlijke accounts** met een rol, en het **vier-ogenprincipe** |
 | wazuh en soar zitten in één subnet; hun verkeer wordt niet gefilterd door pfSense | S-1, D-1 | **ufw op wazuh** (soar had al ufw), en een smallere **LAN-regel in pfSense** |
 
-**Status:** gebouwd en met unittests getest (75 tests); de labtests L20–L26 zijn nog uit te voeren.
+**Status:** in het lab uitgevoerd op 02/12/2026 (L20–L26, AppSec-controle 32/32), en met 75 unittests getest.
 
 ## 1. Persoonlijke accounts
 
@@ -117,14 +117,23 @@ In `https://10.10.40.1`:
 
 3. **Apply Changes**.
 
-Controle vanaf **soar**:
+Controle vanaf **soar**, het best **vóór én na** de regels. De server draait geen webserver; een gesloten poort toont het verschil wel:
 ```bash
-curl -s -m 3 -o /dev/null -w '%{http_code}\n' http://10.10.30.10
-ping -c 1 -W 2 10.10.30.10 >/dev/null && echo "ping ok"
+nc -zv -w 3 10.10.30.10 80
+nc -zv -w 3 10.10.30.10 22
+ping -c 1 -W 2 1.1.1.1 >/dev/null && echo "internet ok"
 ```
-Verwacht: `000` (HTTP naar de server geblokkeerd), maar wel `ping ok`. Internet blijft werken: `ping -c 1 1.1.1.1`.
+
+| Poort 80 | Betekenis |
+|---|---|
+| vóór de regels: `Connection refused` (meteen) | het pakket bereikt de server, en die weigert de gesloten poort |
+| na de regels: `timed out` (na 3 s) | pfSense laat het pakket vallen; de server ziet het nooit |
+
+Poort 22 blijft `succeeded` (beheer), en internet blijft werken.
 
 ### Stap 6: vier-ogenprincipe in de praktijk
+De API-tests hieronder gebruiken de kopie van het CA-certificaat in je thuismap op soar (`~/minisoar-lab-ca.crt`, uit [https.md](https.md) stap 3); `/etc/minisoar` is niet leesbaar voor je gewone gebruiker.
+
 **Op attack:** één sessie met 3 foute wachtwoorden voor root:
 ```bash
 ssh -o PubkeyAuthentication=no -o PreferredAuthentications=password root@10.10.30.10
@@ -135,7 +144,7 @@ Daarmee komen er nieuwe cases voor 5760 en 2502 met risico **middel**. Dat de al
 2. Probeer het ook via de API, met het token van ben (wordt niet getoond):
    ```bash
    read -rsp "Token van ben: " T; echo
-   printf 'Authorization: Bearer %s\n' "$T" | curl -s --cacert /etc/minisoar/tls/ca.crt -H @- \
+   printf 'Authorization: Bearer %s\n' "$T" | curl -s --cacert ~/minisoar-lab-ca.crt -H @- \
      -X POST https://10.10.40.30/api/v1/actions/<ACTIE-ID>/approve; echo
    unset T
    ```
@@ -147,7 +156,7 @@ Daarmee komen er nieuwe cases voor 5760 en 2502 met risico **middel**. Dat de al
 Op **soar**, met het token van docent:
 ```bash
 read -rsp "Token van docent: " T; echo
-printf 'Authorization: Bearer %s\n' "$T" | curl -s -o /dev/null -w '%{http_code}\n' --cacert /etc/minisoar/tls/ca.crt -H @- \
+printf 'Authorization: Bearer %s\n' "$T" | curl -s -o /dev/null -w '%{http_code}\n' --cacert ~/minisoar-lab-ca.crt -H @- \
   -X POST https://10.10.40.30/api/v1/cases/<CASE-ID>/propose
 unset T
 ```
@@ -162,10 +171,21 @@ Verwacht: **32 geslaagd, 0 mislukt**. Nieuw zijn *Gedeeld admin-token via het ne
 ### Stap 9: back-up controleren
 `update.sh` maakte in stap 1 een back-up. Controleer dat die bruikbaar is, zonder de echte databank aan te raken:
 ```bash
-B=$(ls -t /var/lib/minisoar/minisoar-backup-*.db | head -n 1); echo "$B"
+B=$(sudo sh -c 'ls -t /var/lib/minisoar/minisoar-backup-*.db' | head -n 1); echo "$B"
+[ -n "$B" ] || echo "geen back-up gevonden"
 sudo sqlite3 "$B" "PRAGMA integrity_check; SELECT count(*) FROM alerts; SELECT count(*) FROM actions;"
 ```
 Verwacht: `ok`, en het aantal alerts en acties van vóór stap 1.
+
+## Problemen bij de uitvoering op 02/12/2026
+
+| Probleem | Oorzaak | Oplossing |
+|---|---|---|
+| `manage-accounts.sh: No such file or directory`; `update.sh` toonde nog het oude adres | De zip was uitgepakt in de map `mini-soar-lab` in plaats van in de root van de repository: er ontstond `mini-soar-lab/mini-soar-lab/` met versie 0.5, en die werd zo gecommit. GitHub Actions testte de oude code en bleef groen (63 tests). | dubbele map met `git rm -r` verwijderd, opnieuw uitgepakt in de root; daarna 75 tests. **Uitpakken altijd in `SecurityAdvancedPE`, `scp` altijd vanuit `SecurityAdvancedPE\mini-soar-lab`.** |
+| De HTTP-test naar de server gaf al `000` vóór de nieuwe regel | De server draait geen webserver; `curl` kan dus geen verschil tonen. | test met `nc` op een gesloten poort: `Connection refused` vóór, `timed out` na de regel |
+| Poort 80 bleef `Connection refused` na het toevoegen van de regels | een fout in de regels in pfSense (volgorde, poort of alias), door het team zelf gevonden en verbeterd | daarna `timed out` |
+| `ls: … Permission denied` bij de back-upcontrole; `sqlite3` opende daardoor een lege databank | `/var/lib/minisoar` is alleen leesbaar voor root | `sudo sh -c 'ls …'` (stap 9 verbeterd) |
+| Na `update.sh` verscheen actie #5 *door systeem* voor een oude case met risico hoog | Bij het starten scoort de dienst alle open cases opnieuw en stelt bij hoog een blokkering voor, ook als de aanval uren oud is | bekende beperking, zie [appsec.md](appsec.md#bekende-beperkingen) |
 
 ## Terugdraaien
 

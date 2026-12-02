@@ -123,7 +123,7 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 | S-2 | F1 → F2 | De aanvaller verstopt een vals bron-IP in een logregel, bv. in de gebruikersnaam, zodat Wazuh een ander IP als bron ziet. Doel: een onschuldige host laten blokkeren. | Blokkeren kan alleen binnen 10.10.20.0/24; management en de gateways zijn beschermd; elke blokkering vraagt menselijke goedkeuring, en de analist ziet de ruwe logregel in het casedetail. | L14 (management-IP geweigerd); unittest `test_management_ip_never_blockable` | **L**: binnen ATTACK kan hij in theorie een andere ATTACK-host laten verdenken. Niet apart getest. |
 | S-3 | F2 | Een gecompromitteerde server stuurt verzonnen logregels naar Wazuh. | zelfde als S-2: de schade beperkt zich tot een voorstel, en alleen voor ATTACK-adressen | L14 | **L** |
 | S-4 | F7 | Iemand doet zich voor als pfSense (man-in-the-middle) en vangt de opdrachten op. | `StrictHostKeyChecking=yes` met een vastgepinde hostsleutel in `pfsense_known_hosts` | `setup-response.sh` (keyscan bij installatie) | **L** |
-| S-5 | F5 | Iemand met het admin-token doet zich voor als analist. | Het token staat alleen in `minisoar.env` en in `sessionStorage` van het tabblad. | L13 (rollen) | **M**: er is één gedeeld admin-token, dus een goedkeuring is niet aan een persoon te koppelen (zie R-1). |
+| S-5 | F5 | Iemand met een gestolen token doet zich voor als analist. | Persoonlijke tokens per persoon en rol (versie 0.5), alleen als SHA-256 opgeslagen; `rotate` maakt een gelekt token meteen ongeldig; het gedeelde admin-token werkt alleen nog op soar zelf; vier-ogenprincipe: één token alleen kan geen eigen voorstel uitvoeren | L20, L23–L25 | **L** |
 | S-6 | API | Een testfixture komt binnen alsof het een echte Wazuh-alert is. | De herkomst volgt uit het token, niet uit de inhoud; de marker `minisoar_fixture` met het Wazuh-token geeft 422. | S6, L13 | **L** |
 
 ### Tampering: gegevens of systemen wijzigen
@@ -141,7 +141,7 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 
 | # | Element | Bedreiging | Bestaande maatregel | Bewijs | Restrisico |
 |---|---|---|---|---|---|
-| R-1 | goedkeuring | Een analist ontkent dat hij een blokkering goedkeurde. | audittrail per actie met tijdstip, gebeurtenis en detail; dubbele bevestiging in het dashboard | L4–L6, L11 (audittrail) | **M**: de audittrail zegt *analist*, niet *wie*. Oplossing: tokens per analist (prioriteit 2). |
+| R-1 | goedkeuring | Een analist ontkent dat hij een blokkering goedkeurde. | persoonlijke accounts; `proposed_by`, `decided_by`, `ended_by` per actie en naam en rol in elk event; dubbele bevestiging in het dashboard | L23 (actie #7: voorgesteld door ben, goedgekeurd door timo (admin), opgeheven door ben) | **L** |
 | R-2 | automatische voorstellen | Onduidelijk of een voorstel van een mens of van het systeem kwam | voorstellen dragen *systeem* of *analist*; elke `add`/`del` wordt ook gelogd in de syslog van pfSense | S2 (actie #2 *door systeem*) | **L** |
 | R-3 | alerts | Betwisting of een alert echt zo binnenkwam | ruwe JSON met SHA-256 per alert; `integrations.log` op wazuh met HTTP-status | L2, L8 | **L** |
 
@@ -180,11 +180,11 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 | Restrisico | Bedreigingen | Niveau | Aanpak |
 |---|---|---|---|
 | ~~Tokens en goedkeuringen gaan onversleuteld over het netwerk~~ | I-1, T-1, S-1 | ~~Hoog~~ → **opgelost** | HTTPS via NGINX met een eigen CA, Uvicorn alleen op 127.0.0.1 (versie 0.4, 02/12/2026) |
-| Eén gedeeld admin-token | S-5, R-1 | Middel | tokens per analist met een rol, naam in de audittrail (prioriteit 2) |
+| ~~Eén gedeeld admin-token~~ | S-5, R-1 | ~~Middel~~ → **opgelost** | persoonlijke accounts met rollen en het vier-ogenprincipe (versie 0.5, [accounts-en-hardening.md](accounts-en-hardening.md)) |
 | ~~Geen rate limiting~~ | D-1 | ~~Middel~~ → **opgelost** | `limit_req` in NGINX (versie 0.4) |
 | CA-sleutel op dezelfde host als de dienst | I-1 | Laag | name constraints beperken de CA tot het lab; in productie een offline CA |
 | Alerts gaan verloren als de Mini-SOAR wegvalt | D-3 | Middel | aanvaarde beperking voor het lab; verbetering: wachtrij of herinlezen uit `alerts.json` |
-| Management-hosts in één subnet, niet gefilterd door pfSense | S-1, D-1 | Middel | strikte ufw-regels op wazuh en soar; LAN-regel op pfSense versmallen (prioriteit 2) |
+| ~~Management-hosts in één subnet, niet gefilterd door pfSense~~ | S-1, D-1 | ~~Middel~~ → **opgelost** | ufw op wazuh en soar; LAN-regel in pfSense: management naar de labsegmenten alleen SSH en ping (versie 0.5) |
 | Audittrail niet extern bewaard | T-3 | Laag | export naar de syslog of naar Wazuh |
 
-Na versie 0.4 is er **geen hoog restrisico** meer. Alle andere bedreigingen zijn met de bestaande maatregelen teruggebracht tot **laag**. De belangrijkste ontwerpkeuze daarbij is dat de Mini-SOAR **nooit zelfstandig** blokkeert, en dat ze **alleen ATTACK-adressen** kan blokkeren. Zelfs een volledig misleide Mini-SOAR kan dus hooguit een voorstel doen voor een host in het aanvalsnetwerk, voor maximaal 15 minuten.
+Na versie 0.5 is er **geen hoog restrisico** meer, en blijft er één restrisico van niveau **middel** over dat we bewust aanvaarden voor het lab: alerts gaan verloren als de Mini-SOAR wegvalt (D-3). Alle andere bedreigingen zijn met de bestaande maatregelen teruggebracht tot **laag**. De belangrijkste ontwerpkeuze daarbij is dat de Mini-SOAR **nooit zelfstandig** blokkeert, en dat ze **alleen ATTACK-adressen** kan blokkeren. Zelfs een volledig misleide Mini-SOAR kan dus hooguit een voorstel doen voor een host in het aanvalsnetwerk, voor maximaal 15 minuten.

@@ -156,6 +156,19 @@ Resultaat: 30 geslaagd, 0 mislukt (2026-12-02T15:39:25+00:00)
 
 De rate limiting liet 39 van de 150 verzoeken door: de burst van 40 plus wat er in de korte duur bijkwam. De rest kreeg 429 en bereikte de applicatie niet.
 
+## Resultaat na de persoonlijke accounts (versie 0.5)
+
+Uitgevoerd op 02/12/2026 op soar (L25): **32 geslaagd, 0 mislukt**. Nieuw ten opzichte van de 30 controles van versie 0.4:
+
+```text
+PASS  Gedeeld admin-token via het netwerk geweigerd                  401
+PASS  Wazuh-token geeft geen leesrechten via HTTPS                   401
+...
+Resultaat: 32 geslaagd, 0 mislukt (2026-12-02T17:19:26+00:00)
+```
+
+De controles op de rollen zelf (een lezer kan niets voorstellen, een analist kan zijn eigen voorstel niet goedkeuren) staan in L23 en L24: daarvoor zijn persoonlijke tokens nodig, en die slaat het script bewust niet op.
+
 ## Automatische securityscans
 
 Bij elke push draaien in GitHub Actions: de unittests, **Bandit** (statische analyse), **pip-audit** (kwetsbare pakketten) en **Gitleaks** (geheimen in de volledige historiek). Details en de verantwoording van de gemarkeerde Bandit-meldingen: [automatisatie-en-scripts.md](automatisatie-en-scripts.md#continue-integratie-github-actions).
@@ -165,7 +178,8 @@ Bij elke push draaien in GitHub Actions: de unittests, **Bandit** (statische ana
 | Beperking | Risico | Mogelijke verbetering |
 |---|---|---|
 | ~~Verkeer naar poort 8000 gaat over HTTP~~ | – | **opgelost in versie 0.4**: HTTPS via NGINX met een lab-CA ([https.md](https.md)) |
-| Eén admin-token voor alle analisten | goedkeuringen zijn niet aan een persoon gekoppeld | accounts per analist, of tokens per persoon |
+| ~~Eén admin-token voor alle analisten~~ | – | **opgelost in versie 0.5**: persoonlijke accounts met rollen en het vier-ogenprincipe ([accounts-en-hardening.md](accounts-en-hardening.md)) |
+| Oude cases met risico hoog krijgen na een herstart opnieuw een automatisch voorstel | na `update.sh` verscheen actie #5 voor case #10 van uren eerder | automatisch voorstellen alleen als de laatste alert recent is; cases kunnen afsluiten |
 | ~~Geen rate limiting~~ | – | **opgelost in versie 0.4**: `limit_req` per bron-IP in NGINX |
 | ~~`/docs` (Swagger) is open~~ | – | **opgelost in versie 0.4**: uitgeschakeld, alleen aan met `MINISOAR_API_DOCS=1` |
 | Integrator houdt geen wachtrij bij | alerts gaan verloren als soar onbereikbaar is | wachtrij of opnieuw inlezen uit `alerts.json` |
