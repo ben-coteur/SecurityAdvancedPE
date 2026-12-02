@@ -12,6 +12,8 @@ Alle scripts staan in `minisoar/`. Ze zijn idempotent: opnieuw uitvoeren is veil
 | `integrations/custom-minisoar` | wazuh, `/var/ossec/integrations/` (`root:wazuh` 750) | eenmalig voor fase 2 | wordt door de Wazuh Integrator aangeroepen; stuurt de alert-JSON met het Wazuh-token naar de Mini-SOAR; logt het resultaat zonder token |
 | `deploy/minisoar.service` | soar, `/etc/systemd/system/` | via de scripts | systemd-unit met hardening, `StateDirectory=minisoar` |
 | `deploy/risk.json` | soar, `/etc/minisoar/risk.json` | via de scripts | gewichten en drempels van het risicomodel |
+| `config/minisoar.env.example` | referentie | bij handmatige installatie of controle | alle variabelen van `/etc/minisoar/minisoar.env`, zonder geheimen |
+| `config/ossec.conf.example` | referentie | bij deel 12–13 | de twee integratieblokken voor `ossec.conf`, zonder token |
 
 ## Volgorde voor een volledige opbouw
 
@@ -36,3 +38,32 @@ Alle scripts staan in `minisoar/`. Ze zijn idempotent: opnieuw uitvoeren is veil
 | `MINISOAR_BLOCKABLE_NETWORKS` | `10.10.20.0/24` | netwerken die geblokkeerd mogen worden |
 | `MINISOAR_PFSENSE_HOST`, `MINISOAR_PFSENSE_USER` | `10.10.40.1`, `admin` | doel van de SSH-koppeling |
 | `MINISOAR_PFSENSE_KEY`, `MINISOAR_PFSENSE_KNOWN_HOSTS` | `/etc/minisoar/pfsense_ed25519`, `/etc/minisoar/pfsense_known_hosts` | de respons staat pas aan als beide bestaan |
+
+## Continue integratie: GitHub Actions
+
+De workflow `.github/workflows/mini-soar-lab.yml` staat in de **root** van de repository (GitHub zoekt workflows alleen daar), niet in de map `mini-soar-lab`. Hij draait bij elke push of pull request die iets in `mini-soar-lab/` wijzigt, en kan ook met de hand gestart worden (**Actions → Mini-SOAR tests en securityscans → Run workflow**).
+
+| Job | Wat | Faalt als |
+|---|---|---|
+| Unittests | `python -m unittest discover -s tests -v` met Python 3.12 | een test faalt |
+| Bandit | statische analyse van `app/` en `integrations/custom-minisoar`; eerst een volledig rapport ter info, dan de controle | een bevinding van niveau **middel of hoog** met minstens middelmatige zekerheid |
+| pip-audit | bekende kwetsbaarheden in de Python-pakketten; gebruikt `requirements.lock` (de exacte versies van soar) als die in de repository staat, anders `requirements.txt` | een pakket een bekende kwetsbaarheid heeft |
+| Gitleaks | geheimen in **de volledige Git-historiek** van de repository, niet alleen in de huidige bestanden; de binary wordt gecontroleerd met de officiële checksum | er een token, sleutel of wachtwoord gevonden wordt |
+
+De workflow heeft alleen leesrechten (`permissions: contents: read`) en gebruikt geen geheimen. Het resultaat per job staat in de samenvatting van de run; dat is het bewijs voor de AppSec-scans.
+
+### Bewust gemarkeerde Bandit-meldingen
+
+Bandit meldt sommige patronen die hier veilig zijn. Die zijn in de code gemarkeerd met `# nosec` en een reden, zodat een nieuwe, echte melding niet tussen de valse verdwijnt:
+
+| Plaats | Melding | Waarom veilig |
+|---|---|---|
+| `store.py`, migratie | B608: SQL met f-string | kolomnaam en type komen uit de vaste lijst `CASE_RISK_COLUMNS` |
+| `store.py`, `PRAGMA user_version` | B608 | vaste integer `SCHEMA_VERSION` |
+| `store.py`, alertlijsten | B608 | vaste kolomlijst; alle waarden gaan als `?`-parameter |
+| `response.py`, open actie per IP | B608 | alleen `?`-plaatshouders worden ingevoegd |
+| `cti.py`, opvraging | B310: URL openen | vaste https-URL van AbuseIPDB; alleen de querystring varieert, via `urlencode` |
+| `custom-minisoar`, verzending | B310 | `hook_url` wordt vooraf beperkt tot `http://` of `https://` |
+
+Meldingen van niveau laag, zoals het gebruik van `subprocess` voor `ssh` naar pfSense (zonder shell, met een vaste argumentenlijst), blijven zichtbaar in het volledige rapport.
+

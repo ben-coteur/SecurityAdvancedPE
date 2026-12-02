@@ -87,6 +87,10 @@ class SSHBlocker:
             raise ResponseError(f"pfSense niet bereikbaar: {exc}", 502) from exc
         out = (res.stdout or "").strip()
         lines = out.splitlines()
+        if res.returncode == 255:
+            # 255 komt van ssh zelf (verbinding, sleutel, hostsleutel), niet van soar-blocklist.
+            detail = (res.stderr or "").strip()[:200] or "ssh-verbinding mislukt"
+            raise ResponseError(f"pfSense niet bereikbaar: {detail}", 502)
         if res.returncode != 0 or not lines or not lines[-1].startswith("OK"):
             detail = (lines[-1] if lines else "") or (res.stderr or "").strip()[:200]
             raise ResponseError(f"pfSense weigerde de opdracht: {detail or 'exit ' + str(res.returncode)}", 502)
@@ -143,7 +147,8 @@ def _get(conn: sqlite3.Connection, action_id: int) -> dict[str, Any]:
 
 def open_action_for_ip(conn: sqlite3.Connection, ip: str) -> dict[str, Any] | None:
     r = conn.execute(
-        f"SELECT * FROM actions WHERE ip=? AND status IN ({','.join('?' * len(OPEN_STATUSES))})",
+        # Alleen ?-plaatshouders worden ingevoegd; de waarden gaan als parameters mee.
+        f"SELECT * FROM actions WHERE ip=? AND status IN ({','.join('?' * len(OPEN_STATUSES))})",  # nosec B608
         (ip, *OPEN_STATUSES)).fetchone()
     return dict(r) if r else None
 

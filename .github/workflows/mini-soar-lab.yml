@@ -89,12 +89,14 @@ jobs:
           fetch-depth: 0   # alle commits, niet alleen de laatste
       - name: Gitleaks downloaden en controleren
         run: |
-          base="https://gh.hhj520.top/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          # Domein uit de context van GitHub zelf, niet getypt: zo kan er geen vals domein in sluipen.
+          base="${{ github.server_url }}/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
           file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           curl -sSfLO "$base/$file"
           curl -sSfLO "$base/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           sha256sum --ignore-missing -c "gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           tar -xzf "$file" gitleaks
+          ./gitleaks version
       - name: Historiek scannen
         run: |
           ./gitleaks git . --redact --verbose --exit-code 1

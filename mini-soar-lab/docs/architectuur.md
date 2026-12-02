@@ -1,6 +1,14 @@
 # Architectuur en datastroom
 
-## Architectuurschema
+Drie schema's, elk met een eigen doel:
+
+1. **Netwerkinfrastructuur**: welke machines er zijn en hoe ze verbonden zijn.
+2. **Applicatiearchitectuur**: uit welke onderdelen de Mini-SOAR zelf bestaat.
+3. **Datastroomdiagram**: wat er gebeurt van aanval tot opheffing van de blokkering.
+
+Het DFD met trust boundaries, dat de basis is voor de STRIDE-analyse, staat in [threat-model.md](threat-model.md).
+
+## 1. Netwerkinfrastructuur
 
 Vijf VM's in VMware Workstation, gescheiden door pfSense. Wazuh en de Mini-SOAR staan samen op het management-netwerk (VMnet1); de aanvaller en het doelwit zitten elk in een eigen LAN Segment.
 
@@ -67,7 +75,59 @@ flowchart LR
 | soar | pfSense | TCP 22 | blokkering beheren | SSH alleen met publieke sleutels; sleutel beperkt tot `soar-blocklist` en bron 10.10.40.30 |
 | soar | AbuseIPDB | TCP 443 | CTI voor publieke IP's | standaard LAN-regel en NAT op pfSense |
 
-## Datastroomdiagram
+## 2. Applicatiearchitectuur van de Mini-SOAR
+
+Vereenvoudigd: de onderdelen en hun verantwoordelijkheid, geen volledige codestructuur. Eén proces (Uvicorn) onder de gebruiker `minisoar`, met één SQLite-bestand.
+
+```mermaid
+flowchart TB
+    integ["Integrator custom-minisoar<br/>(op wazuh)"]
+    browser["Browser analist"]
+    pfs["pfSense<br/>soar-blocklist"]
+    abuse["AbuseIPDB"]
+
+    subgraph SOAR["Mini-SOAR op soar · FastAPI + Uvicorn · systemd-dienst minisoar"]
+        direction TB
+        auth["Authenticatie en rollen<br/>3 tokens, hmac.compare_digest"]
+        valid["Validatie<br/>models.py: Pydantic-schema,<br/>415 / 413 / 400 / 422"]
+        ingest["Ontvangst en deduplicatie<br/>store.py: alert-id uniek,<br/>case per bron binnen 600 s"]
+        risk["Risicoscore<br/>risk.py + risk.json:<br/>6 onderdelen, 0–100"]
+        cti["CTI-verrijking<br/>cti.py + scoring.py:<br/>alleen publieke IP's, cache 24 u"]
+        resp["Respons<br/>response.py: voorstel, goedkeuring,<br/>is_blockable, audittrail"]
+        worker["Achtergrond-worker<br/>elke 30 s: vervallen, herstellen"]
+        ui["Dashboard<br/>static/: HTML, CSS, JS<br/>CSP, textContent"]
+        db[("SQLite (WAL)<br/>alerts, cases, cti_cache,<br/>actions, action_events")]
+    end
+
+    integ -- "POST /api/v1/alerts" --> auth
+    browser -- "GET / en /api/v1/..." --> auth
+    browser -. "laadt" .-> ui
+    auth --> valid --> ingest --> db
+    ingest --> risk --> db
+    risk -- "hoog" --> resp
+    ingest -. "achtergrondtaak" .-> cti --> abuse
+    cti --> risk
+    auth -- "admin: propose / approve /<br/>reject / release" --> resp
+    resp --> db
+    resp -- "SSHBlocker: add / del" --> pfs
+    worker -- "list / del" --> pfs
+    worker --> db
+```
+
+| Onderdeel | Bestand | Verantwoordelijkheid |
+|---|---|---|
+| Authenticatie en rollen | `app/main.py` | token controleren, rol bepalen (wazuh, fixture, admin), herkomst vastleggen |
+| Validatie | `app/models.py` | elk veld van de alert controleren voordat er iets opgeslagen wordt |
+| Ontvangst en deduplicatie | `app/store.py` | alert opslaan met SHA-256, dubbele alerts herkennen, cases vormen, schema-migraties |
+| Risicoscore | `app/risk.py`, `deploy/risk.json` | de zes onderdelen berekenen, met uitleg per onderdeel |
+| CTI-verrijking | `app/cti.py`, `app/scoring.py` | AbuseIPDB bevragen, cache, opnieuw scoren |
+| Respons | `app/response.py` | voorstellen, goedkeuren, weigeren, opheffen; controle op blokkeerbare adressen; audittrail |
+| Achtergrond-worker | `app/main.py` (lifespan) | verlopen blokkeringen opheffen, verdwenen blokkeringen herstellen |
+| Dashboard | `app/static/` | cases, risicotabel, MITRE, respons; geen gegevens zonder token |
+| Integrator | `integrations/custom-minisoar` | alert van Wazuh naar de API sturen, resultaat loggen |
+| pfSense-script | `deploy/pfsense/soar-blocklist` | forced command: alleen `add`/`del`/`list` voor ATTACK-adressen |
+
+## 3. Datastroomdiagram
 
 Van aanval tot en met de automatische opheffing van de blokkering.
 

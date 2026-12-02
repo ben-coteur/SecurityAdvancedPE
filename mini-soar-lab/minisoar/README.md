@@ -15,7 +15,7 @@ Python 3.12, FastAPI, Uvicorn, Pydantic 2, SQLite. Er zijn geen andere afhankeli
 | `deploy/` | scripts, systemd-unit, `risk.json`, pfSense-script |
 | `integrations/custom-minisoar` | Wazuh Integrator-script |
 | `fixtures/` | testalerts, gemarkeerd met `"minisoar_fixture": true` |
-| `tests/` | 55 unittests |
+| `tests/` | 56 unittests |
 
 ## Tests
 

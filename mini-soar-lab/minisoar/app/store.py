@@ -151,8 +151,9 @@ def init_db(path: str) -> None:
         existing = {r["name"] for r in conn.execute("PRAGMA table_info(cases)")}
         for col, typ in CASE_RISK_COLUMNS.items():
             if col not in existing:
-                conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {typ}")
-        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+                # Kolomnaam en type komen uit de vaste lijst CASE_RISK_COLUMNS, nooit uit invoer.
+                conn.execute(f"ALTER TABLE cases ADD COLUMN {col} {typ}")  # nosec B608
+        conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")  # nosec B608 - vaste integer
     finally:
         conn.close()
 
@@ -351,7 +352,7 @@ ALERT_LIST_COLUMNS = (
 
 def list_alerts(conn: sqlite3.Connection, origin: str | None, limit: int) -> list[dict[str, Any]]:
     """Recentste alerts eerst, zonder raw_json."""
-    sql = f"SELECT {ALERT_LIST_COLUMNS} FROM alerts"
+    sql = f"SELECT {ALERT_LIST_COLUMNS} FROM alerts"  # nosec B608 - vaste kolomlijst; waarden via ?
     args: list[Any] = []
     if origin:
         sql += " WHERE origin=?"
@@ -366,7 +367,7 @@ def get_case(conn: sqlite3.Connection, case_id: int) -> dict[str, Any] | None:
     if not case:
         return None
     alerts = conn.execute(
-        f"SELECT {ALERT_LIST_COLUMNS} FROM alerts WHERE case_id=? ORDER BY alert_ts",
+        f"SELECT {ALERT_LIST_COLUMNS} FROM alerts WHERE case_id=? ORDER BY alert_ts",  # nosec B608 - vaste kolomlijst
         (case_id,),
     ).fetchall()
     result = _row(case)

@@ -48,11 +48,16 @@ def main(argv: list) -> int:
         log(f"ERROR alertbestand niet leesbaar: {exc}")
         return 1
 
+    if not isinstance(alert, dict):
+        log("ERROR alertbestand bevat geen JSON-object")
+        return 1
+
     alert_id = alert.get("id", "?")
-    rule = alert.get("rule", {}) if isinstance(alert, dict) else {}
+    rule = alert.get("rule", {}) if isinstance(alert.get("rule"), dict) else {}
     summary = f"alert={alert_id} rule={rule.get('id', '?')} level={rule.get('level', '?')}"
 
-    request = urllib.request.Request(
+    # hook_url is hierboven beperkt tot http:// of https://.
+    request = urllib.request.Request(  # nosec B310
         hook_url,
         data=json.dumps(alert).encode("utf-8"),
         method="POST",
@@ -63,7 +68,7 @@ def main(argv: list) -> int:
         },
     )
     try:
-        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+        with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:  # nosec B310
             body = response.read(1000).decode("utf-8", "replace")
             log(f"{summary} -> HTTP {response.status} {body}")
             return 0

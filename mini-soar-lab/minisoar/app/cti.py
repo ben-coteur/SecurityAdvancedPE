@@ -44,7 +44,8 @@ def abuseipdb_check(ip: str, key: str, max_age_days: int = 90, opener=urllib.req
         return {**base, "status": "error", "error": "geen publiek IP-adres"}
 
     query = urllib.parse.urlencode({"ipAddress": ip, "maxAgeInDays": max(1, min(365, int(max_age_days)))})
-    req = urllib.request.Request(f"{ABUSEIPDB_URL}?{query}", method="GET",
+    # Vaste https-URL van AbuseIPDB; alleen de querystring varieert (urlencode).
+    req = urllib.request.Request(f"{ABUSEIPDB_URL}?{query}", method="GET",  # nosec B310
                                  headers={"Key": key, "Accept": "application/json",
                                           "User-Agent": "minisoar/0.3"})
     try:

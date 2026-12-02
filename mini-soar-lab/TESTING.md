@@ -6,6 +6,7 @@ Per test: wat we verwachtten, wat we effectief zagen, de status en waar het bewi
 - **Geslaagd**: in het lab uitgevoerd en zoals verwacht.
 - **Unittest**: alleen automatisch getest, omdat een labtest niet kan of niet zinvol is.
 - **Gepland**: nog uit te voeren.
+- **Na de eerste run invullen**: draait automatisch in GitHub Actions; het resultaat wordt hier overgenomen.
 
 ## Keten: detectie, verwerking en respons
 
@@ -56,6 +57,15 @@ Per test: wat we verwachtten, wat we effectief zagen, de status en waar het bewi
 | 28 | HTML in een logregel | niet uitgevoerd | als tekst getoond | Geslaagd | [appsec.md](docs/appsec.md#webbeveiliging-van-het-dashboard) |
 | 29 | SSH-sleutel naar pfSense misbruiken (`id`, management-adres) | geweigerd | geweigerd | Geslaagd 23/11 | `setup-response.sh` |
 | 30 | Onleesbaar alertbestand bij de Integrator | fout gelogd, geen crash | `ERROR alertbestand niet leesbaar` | Geslaagd 02/12 | L8 (voorbereiding) |
+
+## Automatische scans (GitHub Actions)
+
+| # | Scan | Verwacht | Effectief | Status | Bewijs |
+|---|---|---|---|---|---|
+| 31 | Unittests bij elke push | 56 OK | – | na de eerste run invullen | tabblad Actions |
+| 32 | Bandit | geen bevindingen middel of hoog | – | na de eerste run invullen | tabblad Actions |
+| 33 | pip-audit | geen bekende kwetsbaarheden | – | na de eerste run invullen | tabblad Actions |
+| 34 | Gitleaks over de volledige historiek | geen geheimen | – | na de eerste run invullen | tabblad Actions |
 
 ## Unittests
 

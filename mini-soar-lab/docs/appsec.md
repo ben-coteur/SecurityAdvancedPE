@@ -4,6 +4,52 @@ De Mini-SOAR kan een IP blokkeren op de firewall en is daarom zelf een aantrekke
 
 Aantonen op soar: `sudo bash deploy/appsec-check.sh` (zie [tests-en-foutafhandeling.md](tests-en-foutafhandeling.md)).
 
+## Resultaat in het lab
+
+Uitgevoerd op 02/12/2026 op soar (10.10.40.30), met de dienst `minisoar` actief. Labtest L13 in [tests-en-foutafhandeling.md](tests-en-foutafhandeling.md).
+
+```text
+== Authenticatie
+PASS  Alert zonder token                                             401
+PASS  Alert met verkeerd token                                       401
+PASS  Alert met verkeerd schema (Basic)                              401
+PASS  Cases zonder token                                             401
+== Autorisatie (rol volgt uit het token)
+PASS  Cases lezen met Wazuh-token                                    401
+PASS  Cases lezen met fixture-token                                  401
+PASS  Actie goedkeuren met Wazuh-token                               401
+PASS  Alert insturen met admin-token                                 401
+PASS  Cases lezen met admin-token                                    200
+== Inputvalidatie
+PASS  Verkeerd Content-Type (text/plain)                             415
+PASS  Geen geldige JSON                                              400
+PASS  JSON-lijst in plaats van object                                422
+PASS  Ongeldig rule.level (99)                                       422
+PASS  Body groter dan 64 KiB                                         413
+PASS  Alert-id met SQL-tekens                                        422
+PASS  Case-id geen getal                                             422
+PASS  CTI voor privé-IP wordt niet opgevraagd                        400
+== Scheiding echte alerts en testdata
+PASS  Testfixture met Wazuh-token geweigerd                          422
+== Beveiligingsheaders dashboard
+PASS  Content-Security-Policy aanwezig en strikt                     1
+PASS  X-Content-Type-Options: nosniff                                1
+PASS  Dashboard bevat zelf geen gegevens (geen token nodig)          200
+
+Resultaat: 21 geslaagd, 0 mislukt (2026-12-02T12:11:47+00:00)
+```
+
+Wat dit aantoont:
+
+- **Authenticatie:** zonder geldig Bearer-token wordt elk verzoek geweigerd, ook met het juiste token in een ander schema.
+- **Autorisatie:** elk token kan alleen zijn eigen rol uitvoeren. Het Wazuh-token kan geen cases lezen en geen acties goedkeuren. Het admin-token kan geen alerts insturen.
+- **Inputvalidatie:** fout type, kapotte JSON, verkeerde structuur, waarden buiten bereik, te grote body en SQL-tekens worden geweigerd voordat er iets wordt opgeslagen.
+- **CTI-afbakening:** een privé-adres wordt nooit naar AbuseIPDB gestuurd.
+- **Testdata:** een fixture kan niet als echte Wazuh-alert binnenkomen.
+- **Headers:** het dashboard krijgt een strikte CSP en `nosniff`. De pagina zelf bevat geen gegevens; die komen pas met het admin-token via de API.
+
+Het script test alleen weigeringen en leesverzoeken, dus er werd niets in de database opgeslagen.
+
 ## Dreigingen waar we rekening mee houden
 
 | Dreiging | Maatregel |
@@ -87,6 +133,10 @@ Bijkomende regels: testfixtures krijgen nooit CTI en nooit een respons. Een fixt
 - ufw op soar: SSH alleen vanaf 10.10.40.10; TCP 8000 alleen vanaf 10.10.40.20 en 10.10.40.10.
 - pfSense blokkeert de endpoint-netwerken richting management (Block PRIVATE_NETWORKS).
 - Python-pakketten worden vastgelegd in `/opt/minisoar/requirements.lock`.
+
+## Automatische securityscans
+
+Bij elke push draaien in GitHub Actions: de unittests, **Bandit** (statische analyse), **pip-audit** (kwetsbare pakketten) en **Gitleaks** (geheimen in de volledige historiek). Details en de verantwoording van de gemarkeerde Bandit-meldingen: [automatisatie-en-scripts.md](automatisatie-en-scripts.md#continue-integratie-github-actions).
 
 ## Bekende beperkingen
 

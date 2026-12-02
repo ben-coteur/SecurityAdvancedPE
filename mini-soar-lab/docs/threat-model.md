@@ -148,7 +148,7 @@ Kolom **Bewijs** verwijst naar labtests (L…) en scenario's (S…) in [tests-en
 | # | Element | Bedreiging | Bestaande maatregel | Bewijs | Restrisico |
 |---|---|---|---|---|---|
 | I-1 | F4, F5 | Tokens worden afgeluisterd op het management-netwerk. | geen versleuteling; wel bronbeperking met ufw | – | **H** (impact): met het admin-token kan je blokkeringen goedkeuren. Oplossing: HTTPS via NGINX met een eigen CA (prioriteit 1). |
-| I-2 | Git, logs, screenshots | Geheimen komen in de repository of in een chat terecht. | `.gitignore` voor `*.env`, `*.db`, sleutels; tokens worden nooit gelogd; voorbeeldconfiguratie zonder geheimen | grep op de repository bij elke oplevering | **L**: secret scanning met Gitleaks over de volledige historiek staat gepland (CI). |
+| I-2 | Git, logs, screenshots | Geheimen komen in de repository of in een chat terecht. | `.gitignore` voor `*.env`, `*.db`, sleutels; tokens worden nooit gelogd; voorbeeldconfiguratie zonder geheimen | grep op de repository bij elke oplevering | **L**: Gitleaks scant bij elke push de volledige historiek (GitHub Actions). |
 | I-3 | browser | Het admin-token lekt via een XSS-aanval. | token alleen in `sessionStorage`; geen HTML-injectie mogelijk (T-6); CSP | L13 | **L** |
 | I-4 | F6 | Interne adressen of testdata gaan naar AbuseIPDB. | alleen publieke IP's; testfixtures krijgen nooit CTI | L13 (privé-IP: 400), [cti.md](cti.md) | **L** |
 | I-5 | `/docs` | De Swagger-pagina toont de structuur van de API. | geen gegevens zonder token | – | **L**: uitschakelen bij de overgang naar HTTPS. |
