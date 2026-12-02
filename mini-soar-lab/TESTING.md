@@ -6,7 +6,6 @@ Per test: wat we verwachtten, wat we effectief zagen, de status en waar het bewi
 - **Geslaagd**: in het lab uitgevoerd en zoals verwacht.
 - **Unittest**: alleen automatisch getest, omdat een labtest niet kan of niet zinvol is.
 - **Gepland**: nog uit te voeren.
-- **Na de eerste run invullen**: draait automatisch in GitHub Actions; het resultaat wordt hier overgenomen.
 
 ## Keten: detectie, verwerking en respons
 
@@ -62,10 +61,15 @@ Per test: wat we verwachtten, wat we effectief zagen, de status en waar het bewi
 
 | # | Scan | Verwacht | Effectief | Status | Bewijs |
 |---|---|---|---|---|---|
-| 31 | Unittests bij elke push | 56 OK | – | na de eerste run invullen | tabblad Actions |
-| 32 | Bandit | geen bevindingen middel of hoog | – | na de eerste run invullen | tabblad Actions |
-| 33 | pip-audit | geen bekende kwetsbaarheden | – | na de eerste run invullen | tabblad Actions |
-| 34 | Gitleaks over de volledige historiek | geen geheimen | – | na de eerste run invullen | tabblad Actions |
+| 31 | Unittests bij elke push | 56 OK | 56 OK | Geslaagd 02/12 | tabblad Actions |
+| 32 | Bandit | geen bevindingen middel of hoog | geen; de gemarkeerde meldingen staan verantwoord in [automatisatie-en-scripts.md](docs/automatisatie-en-scripts.md#bewust-gemarkeerde-bandit-meldingen) | Geslaagd 02/12 | tabblad Actions |
+| 33 | pip-audit | geen bekende kwetsbaarheden | geen (gecontroleerd: `requirements.txt`) | Geslaagd 02/12 | tabblad Actions |
+| 34 | Gitleaks over de volledige historiek | geen geheimen | geen geheimen gevonden | Geslaagd 02/12 | tabblad Actions |
+
+De eerste run faalde op twee punten, en die zijn bewust in het bewijs opgenomen:
+
+- **Bandit** meldde drie patronen van niveau middel in een oudere versie van de code, zonder verantwoording. Na de verantwoording met `# nosec` (zie hierboven) bleef er niets over van niveau middel of hoog.
+- **Gitleaks** kon niet downloaden: de link in de workflow wees naar een vals domein, en het certificaat werd geweigerd. De URL komt nu uit `github.server_url` ([ai-log.md](docs/ai-log.md#6-fouten-van-de-ai-en-hoe-ze-opgevangen-werden)).
 
 ## Unittests
 
