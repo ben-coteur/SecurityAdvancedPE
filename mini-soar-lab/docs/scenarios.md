@@ -15,7 +15,7 @@ Elk scenario volgt dezelfde keten: **aanval → Wazuh-detectie → alertdata →
 | S3 | False positive: beheerder typt een fout wachtwoord op wazuh | laag (18) | geen; management-adres is nooit blokkeerbaar | **Lab** (detectie) 23/11/2026; weigering via unittest |
 | S4 | Dubbele alert (zelfde alert-id opnieuw verstuurd) | – | geen nieuwe case, HTTP 200 *duplicate* | Unittest; Lab **open** |
 | S5 | Aanval vanaf een publiek IP | afhankelijk van de CTI | zoals S1/S2, maar buiten ATTACK nooit blokkeerbaar | CTI-koppeling **Lab** 23/11/2026; volledige keten alleen via unittest |
-| S6 | Testfixture via het Wazuh-token | – | geweigerd (HTTP 422) | Unittest en `appsec-check.sh`; Lab **open** |
+| S6 | Testfixture via het Wazuh-token | – | geweigerd (HTTP 422) | Unittest en `appsec-check.sh`; lab 02/12/2026 |
 
 ---
 
@@ -78,4 +78,4 @@ Elk scenario volgt dezelfde keten: **aanval → Wazuh-detectie → alertdata →
 |---|---|
 | Aanleiding | Iemand stuurt een testbestand in alsof het een echte Wazuh-alert is. |
 | Verwerking | De marker `"minisoar_fixture": true` in combinatie met het Wazuh-token geeft HTTP 422. Niets wordt opgeslagen. |
-| Status | Controle in `deploy/appsec-check.sh`; in het lab **open** |
+| Status | In het lab aangetoond op 02/12/2026 met `deploy/appsec-check.sh` (controle *Testfixture met Wazuh-token geweigerd*: 422, zie [appsec.md](appsec.md#resultaat-in-het-lab)) |
